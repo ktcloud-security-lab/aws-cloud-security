@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>404 프로젝트 EC2 IAM Role 권한 정의서</title>
+<link href="./assets/iam-roles.css" rel="stylesheet"/>
+<link href="./assets/theme.css" rel="stylesheet"/></head>
+<body class="page-iam-roles"><header class="sitehead"><div class="sitebar"><a class="sitebrand" href="./index.html"><span class="wordmark">TEAM <b>404</b></span><span class="sitesub">PROJECT 3 · TECHNICAL DOCUMENTATION</span></a><button aria-pressed="false" class="theme-toggle" type="button">◐ 다크 모드</button></div></header>
+<div class="layout"><aside><div class="side-label">DOCUMENTS</div><div class="side-docs"><a href="./index.html">문서 홈</a><a aria-current="page" href="./iam-roles.html">EC2 IAM Role 권한 정의서</a><a href="./backup-dr-policy.html">백업 및 재해복구 정책</a><a href="./db-ha-design.html">DB 이중화 상세 설계서</a><a href="./hybrid-infra.html">하이브리드 전체 인프라 구성</a><a href="./migration-architecture.html">AWS 프로젝트 복제 구성</a><a href="./migration-export.html">마이그레이션 패키지 수집 절차</a><a href="./iam-hardening.html">IAM 접근 통제 고도화</a><a href="./project-plan.html">심화 프로젝트 실행 계획</a></div><div class="side-label">ON THIS PAGE</div><nav aria-label="목차" class="nav">
+<a href="#intro">01 개요</a><a href="#summary">02 권한 요약</a><a href="#common">03 공통 구성</a><a href="#roles">04 Role별 상세</a><a href="#current">05 콘솔 정리</a><a href="#build">06 생성 절차</a><a href="#verify">07 검증</a>
+</nav></aside><main><header class="hero"><div class="eyebrow">PROJECT 3 · IDENTITY &amp; ACCESS MANAGEMENT</div><h1>EC2 IAM Role<br/>권한 정의서</h1><p class="lead">서버별 최소 권한 및 역할 분리 정책</p><div class="meta"><p class="sub">서버용 Role 5개 · 리전 <code>ap-northeast-2</code> · <code>&lt;계정ID&gt;</code>, <code>&lt;토픽명&gt;</code>, <code>&lt;발신도메인&gt;</code>은 실제 값으로 치환</p></div><div class="actions"><button class="btn" onclick="window.print()">인쇄 / PDF 저장</button></div></header>
+<!-- 개요 -->
+<h2 id="intro">0. 개요</h2>
+<div class="two">
+<div class="card pad">
+<b style="font-size:14px">IAM Role이란</b>
+<ul style="margin:6px 0 0;padding-left:18px;font-size:13px">
+<li>EC2 서버가 AWS API를 호출할 때 쓰는 <b>서버용 신분증</b>이에요.</li>
+<li>Access Key를 서버에 저장하지 않고, 인스턴스 메타데이터(IMDS)에서 <b>임시 자격 증명</b>을 자동 발급받아 주기적으로 갱신해요.</li>
+<li>EC2 한 대에는 Role(인스턴스 프로파일)을 <b>하나만</b> 연결할 수 있어서 서버별로 분리해요.</li>
+</ul>
+</div>
+<div class="card pad">
+<b style="font-size:14px">설계 원칙</b>
+<table style="margin-top:6px"><tbody>
+<tr><td style="padding-left:0"><b>최소 권한</b></td><td>서버가 실제로 호출하는 API만 허용</td></tr>
+<tr><td style="padding-left:0"><b>역할 분리</b></td><td>서버 종류별 Role 1개, 공용 Role 금지</td></tr>
+<tr><td style="padding-left:0"><b>리소스 한정</b></td><td>SNS·SES는 <code>Resource: "*"</code> 금지, 특정 ARN만</td></tr>
+<tr><td style="padding-left:0"><b>접속 일원화</b></td><td>SSH 키 대신 SSM Session Manager (22번 미개방)</td></tr>
+</tbody></table>
+</div>
+</div>
+<!-- 요약 -->
+<h2 id="summary">1. 전체 권한 요약</h2>
+<div class="card scroll"><table class="sm" id="t-sum"></table></div>
+<p class="note"><b>검토</b>: CloudWatch Agent로 로그·메트릭을 수집할 때만 <code>CloudWatchAgentServerPolicy</code>를 추가해요. 수집하지 않으면 붙이지 않아요.</p>
+<!-- 공통 -->
+<h2 id="common">2. 공통 구성</h2>
+<div id="common-body"></div>
+<!-- Role 상세 -->
+<h2 id="roles">3. Role별 상세</h2>
+<div class="tabs" id="tabs" role="tablist"></div>
+<div id="rdetail"></div>
+<!-- 현재 상태 -->
+<h2 id="current">4. 현재 콘솔 상태와 정리 방향</h2>
+<div class="card scroll"><table>
+<thead><tr><th>현재 Role</th><th>문제</th><th>조치 방향</th></tr></thead>
+<tbody>
+<tr><td><code>404-ec2-ssm</code></td><td>공용 Role · 서버별 분리 원칙 위반</td><td>5개 Role로 대체한 뒤 사용처가 없으면 삭제</td></tr>
+<tr><td><code>404-web-role</code></td><td>설계와 일치</td><td>SSM(+CW)만 있는지 확인</td></tr>
+<tr><td><code>404-web-ses-role</code></td><td>SES는 설계상 <b>WAS</b> 권한</td><td><code>404-was-role</code>을 새로 만들어 WAS에 연결하고, 기존 Role은 사용처 확인 후 삭제</td></tr>
+<tr><td>(없음)</td><td><code>404-nat-role</code>, <code>404-ips-role</code>, <code>404-was-role</code>, <code>404-db-role</code> 미생성</td><td>신규 생성</td></tr>
+</tbody></table></div>
+<p class="note"><b>Role 교체:</b> EC2 → 작업 → 보안 → <b>IAM 역할 수정</b>에서 바꿔요. 재부팅은 필요 없고 수 분 안에 새 자격 증명이 반영돼요.</p>
+<!-- 생성 -->
+<h2 id="build">5. 생성 절차 (콘솔)</h2>
+<div class="card"><ol class="steps">
+<li><div>IAM → 역할 → <b>역할 생성</b></div></li>
+<li><div>신뢰할 수 있는 엔터티: <b>AWS 서비스 → EC2</b></div></li>
+<li><div>권한 정책 선택: <code>AmazonSSMManagedInstanceCore</code> (+ 필요하면 <code>CloudWatchAgentServerPolicy</code>)</div></li>
+<li><div>역할 이름: <code>404-xxx-role</code> · 태그에 <code>Project=404</code>, <code>Tier=web</code> 등을 붙여요.</div></li>
+<li><div>생성 후 해당 역할 → 권한 추가 → <b>인라인 정책 생성</b>. IPS는 SNS, WAS는 SES JSON을 붙여넣어요.</div></li>
+<li><div>EC2 → 인스턴스 선택 → 작업 → 보안 → <b>IAM 역할 수정</b> → 해당 Role 연결</div></li>
+</ol></div>
+<!-- 검증 -->
+<h2 id="verify">6. 검증 체크리스트</h2>
+<div class="card scroll"><table>
+<thead><tr><th>점검 항목</th><th>기대 결과</th></tr></thead>
+<tbody>
+<tr><td>Systems Manager → Fleet Manager에서 5대 모두 Online</td><td>SSM 권한·네트워크 정상</td></tr>
+<tr><td>WEB에서 <code>aws ses send-email</code></td><td><span class="badge" style="background:var(--nobg);color:var(--no)">AccessDenied</span></td></tr>
+<tr><td>WAS에서 <code>aws sns publish</code></td><td><span class="badge" style="background:var(--nobg);color:var(--no)">AccessDenied</span></td></tr>
+<tr><td>WAS에서 <code>--from admin@&lt;발신도메인&gt;</code>으로 발송</td><td><span class="badge" style="background:var(--nobg);color:var(--no)">AccessDenied</span> (FromAddress 조건)</td></tr>
+<tr><td>모든 서버에서 <code>aws iam list-users</code></td><td><span class="badge" style="background:var(--nobg);color:var(--no)">AccessDenied</span></td></tr>
+<tr><td>인스턴스 메타데이터 옵션</td><td><code>HttpTokens: required</code> (IMDSv2)</td></tr>
+</tbody></table></div>
+<details><summary>서버에서 직접 실행하는 명령</summary>
+<pre># 1) 어떤 Role로 동작 중인지 확인
+aws sts get-caller-identity
+# → "Arn": "arn:aws:sts::&lt;계정ID&gt;:assumed-role/404-was-role/i-xxxx"
+
+# 2) 허용된 동작 (성공해야 함)
+#    IPS: aws sns publish ...      WAS: aws ses send-email ...
+
+# 3) 금지된 동작 (AccessDenied가 나와야 정상)
+aws ec2 describe-instances --region ap-northeast-2
+aws s3 ls
+aws iam list-users</pre></details>
+<footer>TEAM 404 · Project 3 / EC2 IAM Role 권한 정의서</footer></main></div>
+<script>
+const ACC='<계정ID>';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function J(o){
+  let s=JSON.stringify(o,null,2);
+  s=s.replace(/\[\s+((?:"[^"\n]*",?\s*)+)\]/g,(m,a)=>'['+a.replace(/\s*\n\s*/g,' ').trim()+']');
+  return esc(s);
+}
+const pol=(name,badge,body,extra)=>`<details><summary><code>${name}</code>${badge||''}</summary>${extra||''}<pre>${J(body)}</pre></details>`;
+
+const R=[
+ {k:'nat',n:'404-nat-role',t:'NAT',c:'var(--nat)',ssm:'y',cw:'r',sns:'n',ses:'n',srv:'NAT 인스턴스'},
+ {k:'ips',n:'404-ips-role',t:'IPS',c:'var(--ips)',ssm:'y',cw:'y',sns:'s',ses:'n',srv:'IPS (Snort)'},
+ {k:'web',n:'404-web-role',t:'WEB',c:'var(--web)',ssm:'y',cw:'r',sns:'n',ses:'n',srv:'WEB (nginx)'},
+ {k:'was',n:'404-was-role',t:'WAS',c:'var(--was)',ssm:'y',cw:'r',sns:'n',ses:'s',srv:'WAS (gunicorn)'},
+ {k:'db', n:'404-db-role', t:'DB', c:'var(--db)', ssm:'y',cw:'r',sns:'n',ses:'n',srv:'DB'}
+];
+const chip=(v,txt)=>({y:`<span class="dot d-y">✓ 부착</span>`,r:`<span class="dot d-r">검토</span>`,s:`<span class="dot d-s">✓ 발송</span>`,n:`<span class="dot d-n">–</span>`})[v];
+$('t-sum').innerHTML='<thead><tr><th>Role</th><th>연결 서버</th><th>SSM</th><th>CloudWatch</th><th>SNS</th><th>SES</th></tr></thead><tbody>'+
+ R.map(r=>`<tr><td><span class="rl"><i style="background:${r.c}"></i><code>${r.n}</code></span></td><td>${r.srv}</td><td>${chip(r.ssm)}</td><td>${chip(r.cw)}</td><td>${chip(r.sns)}</td><td>${chip(r.ses)}</td></tr>`).join('')+'</tbody>';
+
+/* ---------- 공통 ---------- */
+const trust={Version:'2012-10-17',Statement:[{Effect:'Allow',Principal:{Service:'ec2.amazonaws.com'},Action:'sts:AssumeRole'}]};
+$('common-body').innerHTML=
+ `<div class="three">
+   <div class="pr"><b>① 신뢰 정책</b><p>5개 Role 모두 동일. EC2 서비스만 이 Role을 맡을 수 있게 해요.</p></div>
+   <div class="pr"><b>② AmazonSSMManagedInstanceCore</b><p>AWS 관리형 · 5개 Role 모두 부착. SSM 접속의 최소 권한이에요.</p></div>
+   <div class="pr"><b>③ CloudWatchAgentServerPolicy</b><p>AWS 관리형 · IPS는 필수, 나머지는 로그 수집 시에만 검토해요.</p></div>
+  </div>`+
+ pol('신뢰 정책 (Trust Policy)',' <span class="badge">5개 Role 공통</span>',trust,
+  '<div class="pad" style="font-size:13px;padding-bottom:8px">"누가 이 Role을 맡을 수 있는가"를 정해요. 콘솔에서 <b>AWS 서비스 → EC2</b>를 고르면 자동으로 들어가요.</div>')+
+ `<details><summary><code>AmazonSSMManagedInstanceCore</code> <span class="badge">AWS 관리형</span></summary>
+   <div class="scroll"><table><thead><tr><th>주요 Action</th><th>용도</th></tr></thead><tbody>
+    <tr><td><code>ssm:UpdateInstanceInformation</code></td><td>서버가 "관리형 노드"로 등록·상태 보고</td></tr>
+    <tr><td><code>ssmmessages:*Channel</code> (Create/Open Control·Data)</td><td>Session Manager 접속 채널 생성</td></tr>
+    <tr><td><code>ec2messages:*</code></td><td>Run Command 명령 수신·결과 회신</td></tr>
+    <tr><td><code>ssm:GetDocument</code>, <code>ssm:PutInventory</code> 등</td><td>문서 실행, 패치·인벤토리 수집</td></tr>
+   </tbody></table></div>
+   <div class="two pad">
+    <div class="can"><b>되는 것</b><ul><li><code>aws ssm start-session</code>으로 접속</li><li>Run Command 일괄 실행</li><li>Patch Manager 패치, Inventory 수집</li></ul></div>
+    <div class="sec"><b>전제 조건 (권한만으로는 부족)</b><ul><li>SSM Agent 설치·실행 (Amazon Linux·Ubuntu 공식 AMI는 기본 설치)</li><li>Private 서브넷은 NAT 경유 443 아웃바운드, 또는 VPC 엔드포인트 3종(<code>ssm</code>, <code>ssmmessages</code>, <code>ec2messages</code>)</li></ul></div>
+   </div></details>`+
+ `<details><summary><code>CloudWatchAgentServerPolicy</code> <span class="badge">AWS 관리형</span></summary>
+   <div class="scroll"><table><thead><tr><th>주요 Action</th><th>용도</th></tr></thead><tbody>
+    <tr><td><code>cloudwatch:PutMetricData</code></td><td>메모리·디스크 등 커스텀 메트릭 전송 (기본 EC2 메트릭에는 메모리가 없음)</td></tr>
+    <tr><td><code>logs:CreateLogGroup</code>, <code>CreateLogStream</code>, <code>PutLogEvents</code> 등</td><td>로그 파일을 CloudWatch Logs로 전송</td></tr>
+    <tr><td><code>ec2:DescribeVolumes</code>, <code>ec2:DescribeTags</code></td><td>메트릭에 인스턴스 태그·볼륨 정보 첨부</td></tr>
+    <tr><td><code>ssm:GetParameter</code> (<code>AmazonCloudWatch-*</code>)</td><td>Parameter Store의 Agent 설정 파일 읽기</td></tr>
+   </tbody></table></div>
+   <div class="pad"><div class="callout w" style="margin:0">이름이 비슷한 <code>CloudWatchAgentAdminPolicy</code>는 Parameter Store에 설정을 <b>쓰는</b> 권한까지 포함해요. 서버에는 붙이지 않아요.</div></div></details>`;
+
+/* ---------- Role 상세 ---------- */
+const sns={Version:'2012-10-17',Statement:[{Sid:'PublishIpsAlertOnly',Effect:'Allow',Action:'sns:Publish',Resource:'arn:aws:sns:ap-northeast-2:'+ACC+':<IPS알림토픽명>'}]};
+const ses={Version:'2012-10-17',Statement:[{Sid:'SendFromServiceAddressOnly',Effect:'Allow',Action:['ses:SendEmail','ses:SendRawEmail'],Resource:'arn:aws:ses:ap-northeast-2:'+ACC+':identity/<발신도메인>',Condition:{StringEquals:{'ses:FromAddress':'noreply@<발신도메인>'}}}]};
+const stT=rows=>`<div class="scroll"><table><thead><tr><th>항목</th><th>설명</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap">${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table></div>`;
+const POL=(n,kind,req)=>({n,kind,req});
+const D={
+ nat:{role:'Private 서브넷 서버들의 외부 아웃바운드 트래픽을 대신 내보내는 게이트웨이예요. iptables MASQUERADE로 동작하며 스스로 AWS API를 호출할 일이 없어요.',
+  pols:[POL('AmazonSSMManagedInstanceCore','AWS 관리형','필수'),POL('CloudWatchAgentServerPolicy','AWS 관리형','검토 · 트래픽·conntrack 로그를 수집할 때')],
+  can:['SSM Session Manager 접속, 패치'],
+  cant:['라우팅 테이블 수정 (<code>ec2:ReplaceRoute</code>)','Source/Dest Check 변경 (<code>ec2:ModifyInstanceAttribute</code>) — 사람이 콘솔에서 한 번만 바꾸면 되니 서버에 권한을 줄 필요가 없어요'],
+  sec:['NAT는 외부와 맞닿는 서버라 탈취 위험이 가장 높아서 권한을 최소로 유지해요.','EC2·VPC 변경 권한을 주면 탈취됐을 때 라우팅을 조작해 트래픽을 가로챌 수 있어요.'],extra:''},
+ ips:{role:'트래픽을 검사(Snort)하고, 탐지 로그를 CloudWatch Logs로 보내고, 고위험 탐지가 나오면 SNS로 즉시 알림을 발송해요.',
+  pols:[POL('AmazonSSMManagedInstanceCore','AWS 관리형','필수'),POL('CloudWatchAgentServerPolicy','AWS 관리형','필수 · Snort 알림 로그 전송'),POL('404-ips-sns-publish','인라인 / 고객 관리형','필수')],
+  can:['SSM 접속','Snort 알림 로그를 CloudWatch Logs로 전송','지정한 SNS 토픽 1개에 메시지 발행'],
+  cant:['다른 SNS 토픽에 발행 (스팸 방지)','<code>sns:Subscribe</code>, <code>sns:SetTopicAttributes</code>, <code>sns:DeleteTopic</code> — 탈취돼도 수신자를 바꾸거나 알림을 끌 수 없어요'],
+  sec:[],
+  extra:pol('404-ips-sns-publish',' <span class="badge cu">인라인 / 고객 관리형</span>',sns,stT([['<code>sns:Publish</code>','토픽에 메시지 발행. 구독자(메일·Slack 등)에게 전달돼요.'],['Resource 한정','지정 토픽 1개에만 발행할 수 있어요.']]))+
+   `<h3>알림 흐름</h3><div class="flow"><span class="n">Snort 탐지</span><span class="a">→ 스크립트</span><span class="n">aws sns publish</span><span class="a">→</span><span class="n">SNS 토픽</span><span class="a">→</span><span class="n">관제팀 메일/Slack</span></div>
+    <div class="flow"><span class="n">Snort 탐지</span><span class="a">→</span><span class="n">CloudWatch Agent</span><span class="a">→</span><span class="n">CloudWatch Logs</span><span class="a">→ 메트릭 필터·경보 →</span><span class="n">SNS</span></div>
+    <details><summary>동작 확인 명령</summary><pre>aws sns publish --topic-arn arn:aws:sns:ap-northeast-2:&lt;계정ID&gt;:&lt;IPS알림토픽명&gt; \\
+  --message "IPS test alert" --region ap-northeast-2</pre></details>`},
+ web:{role:'리버스 프록시예요. 정적 파일을 서빙하고 동적 요청은 WAS(gunicorn :8000)로 넘겨요. AWS API를 호출할 일이 없어요.',
+  pols:[POL('AmazonSSMManagedInstanceCore','AWS 관리형','필수'),POL('CloudWatchAgentServerPolicy','AWS 관리형','검토 · nginx access.log / error.log 수집할 때')],
+  can:['SSM 접속, 패치'],
+  cant:['SES 발송 — 메일 발송은 WAS의 책임이에요','S3 접근 — 정적 파일을 S3에서 받는 구조라면 그때 해당 버킷에 한정한 <code>s3:GetObject</code>를 추가해요'],
+  sec:['WEB은 ALB 뒤에서 외부 요청을 가장 먼저 받는 서버예요.','웹 취약점(SSRF 등)으로 IMDS의 자격 증명이 유출될 수 있어서 <b>권한을 최소로 유지</b>해요.','함께 적용: 인스턴스 메타데이터 옵션을 <b>IMDSv2 필수(<code>HttpTokens=required</code>)</b>로 설정해요. SSRF로 자격 증명을 탈취하기 어려워져요.'],extra:''},
+ was:{role:'애플리케이션 로직을 실행해요. 회원가입 인증, 비밀번호 재설정 등 <b>메일 발송</b>을 SES로 처리해요.',
+  pols:[POL('AmazonSSMManagedInstanceCore','AWS 관리형','필수'),POL('CloudWatchAgentServerPolicy','AWS 관리형','검토 · 앱 로그 수집할 때'),POL('404-was-ses-send','인라인 / 고객 관리형','필수')],
+  can:['SSM 접속','SES에서 인증한 발신 도메인으로, <code>noreply@…</code> 주소로 메일 발송'],
+  cant:['<code>admin@…</code> 같은 다른 주소로 발송 (사칭 방지)','<code>ses:CreateEmailIdentity</code>, <code>ses:DeleteIdentity</code>, <code>ses:PutAccountSendingAttributes</code> 등 SES 설정 변경'],
+  sec:[],
+  extra:pol('404-was-ses-send',' <span class="badge cu">인라인 / 고객 관리형</span>',ses,stT([['<code>ses:SendEmail</code>','일반 메일 발송 (boto3 <code>send_email</code>)'],['<code>ses:SendRawEmail</code>','첨부파일·MIME 메일 발송 (boto3 <code>send_raw_email</code>, Django SES 백엔드 등)'],['Resource 한정','SES에서 인증한 발신 도메인(identity) 하나만 사용 가능'],['<code>ses:FromAddress</code> 조건','발신 주소를 <code>noreply@…</code>로 고정. 탈취돼도 사칭 메일을 보낼 수 없어요.']]))+
+   `<div class="callout i"><ul style="margin:0;padding-left:18px"><li>SES v2 API(<code>sesv2</code>)를 써도 Action은 <code>ses:SendEmail</code>로 같아요. 다만 configuration set을 쓰면 <code>arn:aws:ses:ap-northeast-2:&lt;계정ID&gt;:configuration-set/&lt;이름&gt;</code>도 함께 허용해야 해요.</li><li>SES가 샌드박스 상태면 인증된 수신 주소로만 발송돼요. 운영하려면 프로덕션 액세스를 신청해요.</li></ul></div>
+    <details><summary>동작 확인 명령</summary><pre>aws ses send-email --region ap-northeast-2 \\
+  --from noreply@&lt;발신도메인&gt; \\
+  --destination ToAddresses=&lt;인증된수신주소&gt; \\
+  --message "Subject={Data=test},Body={Text={Data=test}}"</pre></details>`},
+ db:{role:'데이터베이스 서버예요. 가장 안쪽 Private 서브넷에 있고, WAS에서 오는 DB 포트 접속만 허용해요.',
+  pols:[POL('AmazonSSMManagedInstanceCore','AWS 관리형','필수'),POL('CloudWatchAgentServerPolicy','AWS 관리형','검토 · slow query·error 로그 수집할 때')],
+  can:['SSM 접속, 패치'],
+  cant:['S3 백업 업로드 — 백업을 S3로 보내는 구조라면 그때 백업 버킷과 prefix에 한정해 <code>s3:PutObject</code>만 추가해요. <code>s3:DeleteObject</code>는 주지 않아요 (랜섬웨어가 백업을 지우는 것을 막기 위해서)','KMS·Secrets Manager — DB 비밀번호를 Secrets Manager로 관리하면 <code>secretsmanager:GetSecretValue</code>는 DB가 아니라 <b>WAS</b>에 줘요'],
+  sec:['DB 서버 접속은 SSM Session Manager로만 해요.','Session Manager 접속 기록은 CloudWatch Logs나 S3에 남기도록 설정하는 걸 권장해요.'],extra:''}
+};
+$('tabs').innerHTML=R.map((r,i)=>`<button role="tab" data-i="${i}" aria-selected="${i===0}">${r.t}</button>`).join('');
+function show(i){
+  const r=R[i],d=D[r.k];
+  document.querySelectorAll('#tabs button').forEach((b,j)=>b.setAttribute('aria-selected',j===i));
+  const rb=q=>q.startsWith('필수')?'<span class="badge must">필수</span>':'<span class="badge rev">검토</span>';
+  let o=`<div class="role-hero"><div class="t"><i style="background:${r.c}"></i><code>${r.n}</code> · ${r.srv}</div><p>${d.role}</p></div>`;
+  o+=`<div class="card scroll"><table><thead><tr><th>부착 정책</th><th>종류</th><th>필수 여부</th></tr></thead><tbody>`+
+   d.pols.map(p=>`<tr><td><code>${p.n}</code></td><td><span class="badge ${p.kind==='AWS 관리형'?'':'cu'}">${p.kind}</span></td><td>${rb(p.req)} <span class="ex">${p.req.replace(/^(필수|검토)( · )?/,'')}</span></td></tr>`).join('')+'</tbody></table></div>';
+  o+=`<div class="two" style="margin-top:12px"><div class="can"><b>할 수 있는 것</b><ul>${d.can.map(x=>`<li>${x}</li>`).join('')}</ul></div><div class="cant"><b>할 수 없는 것 (의도적)</b><ul>${d.cant.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;
+  if(d.sec.length)o+=`<div class="sec" style="margin-top:12px"><b>보안 포인트</b><ul>${d.sec.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+  if(d.extra)o+=`<div style="margin-top:12px">${d.extra}</div>`;
+  $('rdetail').innerHTML=o;
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)});
+show(0);
+</script>
+<script src="./assets/theme.js"></script></body>
+</html>
