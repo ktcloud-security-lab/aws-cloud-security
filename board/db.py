@@ -17,6 +17,9 @@ def connect():
         charset="utf8mb4",
         cursorclass=pymysql.cursors.DictCursor,
         autocommit=True,
+        ssl_ca="/etc/ssl/certs/mysql-ca.pem",
+        ssl_verify_cert=True,
+        ssl_verify_identity=False,
     )
 
 
