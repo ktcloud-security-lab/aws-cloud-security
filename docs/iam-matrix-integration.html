@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEAM 404 · IAM 권한 매트릭스 변경 전후 비교 (NAT 삭제 · IPS 통합)</title>
+<style>
+:root{
+  --navy:#14213d; --navy2:#1e3a8a; --blue:#1d4ed8; --blue-soft:#e8effc; --ink:#111827; --sub:#4b5563; --faint:#9ca3af;
+  --line:#e3e8ef; --line2:#eef2f7; --bg:#f5f7fb; --card:#ffffff; --head:#f3f6fb;
+  --m-bg:#1d4ed8; --m-tx:#ffffff;
+  --u-bg:#e3f4e8; --u-tx:#15803d; --u-bd:#bfe5cb;
+  --r-bg:#edf1f8; --r-tx:#475569; --r-bd:#d7dfeb;
+  --x-bg:#fde8e8; --x-tx:#b91c1c; --x-bd:#f6c9c9;
+  --n-tx:#9ca3af;
+  --chg-bd:#1e3a8a; --chg-bg:#eef3ff;
+  --rev:#ea7a10; --rev-bg:#fff4e8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+button,select{font:inherit;color:inherit}
+code{font-family:"D2Coding",Consolas,ui-monospace,monospace;font-size:12.5px;background:#f1f4f9;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+/* header */
+.top{background:var(--navy);color:#fff;padding:14px 28px;display:flex;align-items:center;gap:18px}
+.top .eyebrow{font-size:12px;color:#9db4e6;font-weight:700;letter-spacing:.3px}
+.top h1{margin:2px 0 0;font-size:20px;letter-spacing:-.3px}
+.top .sp{flex:1}
+.tbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:6px;padding:7px 12px;cursor:pointer;font-size:13px}
+.tbtn:hover{background:rgba(255,255,255,.18)}
+.wrap{max-width:1500px;margin:0 auto;padding:18px 28px 60px}
+.status{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.status .pill{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13.5px}
+.status .dot{width:9px;height:9px;border-radius:50%}
+.status b{color:var(--navy)}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card .k{font-size:12.5px;color:var(--sub);font-weight:600}
+.card .v{font-size:23px;font-weight:800;color:var(--navy);margin-top:2px;white-space:nowrap}
+.card .v .ar{color:var(--faint);font-weight:600;font-size:17px;margin:0 5px}
+.card .v small{font-size:13px;color:var(--sub);font-weight:600;margin-left:2px}
+.card .d{font-size:11.5px;color:var(--faint);margin-top:1px}
+.card.chg{border-color:#c7d5f5} .card.chg .v{color:var(--navy2)}
+.card.rev{border-color:#f6c99c;background:var(--rev-bg)} .card.rev .v{color:var(--rev)}
+/* controls */
+.ctrl{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px;position:sticky;top:0;z-index:10}
+.grp{display:flex;align-items:center;gap:8px}
+.grp>.l{font-size:12px;font-weight:700;color:var(--sub)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:6px 13px;cursor:pointer;font-size:13.5px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--navy2);color:#fff;font-weight:700}
+select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:#fff;font-size:13.5px;min-width:150px}
+.legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-left:auto;font-size:12.5px;color:var(--sub)}
+/* tabs */
+.board{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.tabs{display:flex;gap:4px;padding:0 14px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;padding:14px 16px 12px;font-size:15px;font-weight:700;color:var(--sub);cursor:pointer;border-bottom:3px solid transparent;display:flex;align-items:center;gap:8px}
+.tab.on{color:var(--navy2);border-bottom-color:var(--navy2)}
+.tab .n{font-size:11.5px;border-radius:999px;padding:1px 8px;background:var(--blue-soft);color:var(--navy2)}
+.tab .n.r{background:var(--rev-bg);color:var(--rev)}
+.panel{padding:18px 20px 22px}
+.ptitle{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ptitle h2{margin:0;font-size:19px;color:var(--navy);letter-spacing:-.3px}
+.ptitle .desc{font-size:13.5px;color:var(--sub)}
+.designtag{font-size:12px;font-weight:800;color:var(--navy2);border:1.5px dashed var(--navy2);background:var(--blue-soft);border-radius:5px;padding:1px 8px}
+.basetag{font-size:12px;font-weight:700;color:var(--sub);border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 8px}
+/* matrix */
+table.mx{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+table.mx th,table.mx td{border-bottom:1px solid var(--line2);padding:0;text-align:center;vertical-align:middle}
+table.mx thead th{background:var(--head);color:var(--sub);font-size:12.5px;font-weight:700;padding:9px 6px;border-bottom:1px solid var(--line)}
+table.mx thead th .nm{display:block;color:var(--navy);font-size:14px}
+table.mx thead th .who{display:block;font-weight:500;color:var(--faint);font-size:11.5px}
+table.mx td.cat{background:#f0f4fb;color:var(--navy2);font-weight:800;font-size:13px;width:110px;border-right:1px solid var(--line)}
+table.mx td.res{text-align:left;padding:10px 14px;font-weight:600;color:var(--ink);width:250px;border-right:1px solid var(--line2)}
+table.mx td.res .old{display:block;font-size:12px;color:var(--faint);font-weight:500;text-decoration:line-through}
+table.mx td.res .tagc{display:inline-block;font-family:"D2Coding",Consolas,monospace;font-size:12.5px;color:var(--navy2);background:var(--blue-soft);border:1px solid #cdd9f3;border-radius:4px;padding:0 6px}
+table.mx td.res .rn{display:block;font-size:11.5px;color:var(--faint);font-weight:500;margin-top:2px}
+table.mx td.cell{cursor:pointer;padding:7px 6px;height:52px;position:relative;transition:background .1s}
+table.mx td.cell:hover{background:#f7f9fd}
+table.mx td.cell.sel{box-shadow:inset 0 0 0 2px var(--blue)}
+table.mx td.cell.changed{background:var(--chg-bg);box-shadow:inset 0 0 0 2px var(--chg-bd)}
+table.mx td.cell.review{background:var(--rev-bg);box-shadow:inset 0 0 0 2px var(--rev)}
+table.mx td.cell.dim{opacity:.28}
+table.mx tr.inforow td{background:#fafbfd;font-size:12.5px;color:var(--sub);height:38px}
+table.mx tr.inforow td.cell{cursor:default}
+.v{display:inline-flex;align-items:center;justify-content:center;min-width:52px;padding:3px 11px;border-radius:6px;font-weight:700;font-size:13px;white-space:nowrap;border:1px solid transparent}
+.v.M{background:var(--m-bg);color:var(--m-tx)}
+.v.U,.v.C{background:var(--u-bg);color:var(--u-tx);border-color:var(--u-bd)}
+.v.R{background:var(--r-bg);color:var(--r-tx);border-color:var(--r-bd)}
+.v.X{background:var(--x-bg);color:var(--x-tx);border-color:var(--x-bd)}
+.v.N{color:var(--n-tx);font-weight:500;min-width:auto;padding:3px 6px}
+.v.Q{background:#f6f7f9;color:#6b7280;border:1px dashed #c4cad4}
+.v.T{background:transparent;color:var(--sub);font-weight:600;min-width:auto;padding:0}
+.cmp{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.cmp .from{opacity:.55}
+.cmp .from .v{text-decoration:line-through}
+.cmp .arr{color:var(--navy2);font-weight:800}
+.review .cmp .arr{color:var(--rev)}
+.rv{display:block;font-size:11px;font-weight:800;color:var(--rev);margin-top:2px}
+.mk{position:absolute;top:4px;right:5px;font-size:10px;font-weight:800;border-radius:4px;padding:0 5px;line-height:15px;color:#fff;background:var(--navy2)}
+.review .mk{background:var(--rev)}
+.foot{font-size:12.5px;color:var(--faint);margin-top:8px}
+.empty{padding:30px;text-align:center;color:var(--sub)}
+/* bottom notes like slides */
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:16px}
+.note{background:#f6f8fc;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.note h4{margin:0 0 8px;font-size:14px;color:var(--navy)}
+.note p{margin:4px 0;font-size:13px;color:var(--sub)}
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}
+.flow .b{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 9px}
+.flow .b.hl{border:1.5px solid var(--blue);color:var(--blue);font-weight:700}
+.flow .b.del{border-style:dashed;color:var(--faint);text-decoration:line-through}
+.flow .a{color:var(--blue);font-weight:800}
+/* change list */
+.chlist{margin-top:18px}
+.chlist h3{font-size:15px;color:var(--navy);margin:0 0 8px;display:flex;gap:8px;align-items:center}
+table.cl{width:100%;border-collapse:collapse;font-size:13.5px}
+table.cl th,table.cl td{border-bottom:1px solid var(--line2);padding:8px 10px;text-align:left;vertical-align:top}
+table.cl th{background:var(--head);font-size:12.5px;color:var(--sub)}
+table.cl tr{cursor:pointer} table.cl tr:hover td{background:#f8faff}
+.kind{display:inline-block;font-size:11.5px;font-weight:800;border-radius:4px;padding:1px 7px;color:#fff;background:var(--navy2);white-space:nowrap}
+.kind.r{background:var(--rev)}
+/* sections */
+.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px}
+.sec>header{padding:13px 20px;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:12px}
+.sec>header h2{margin:0;font-size:16px;color:var(--navy)}
+.sec>header .hint{font-size:12.5px;color:var(--sub)}
+.sec .body{padding:16px 20px}
+.dgs{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dg{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;background:#fbfcfe}
+.dg h3{margin:0 0 6px;font-size:14px;color:var(--navy);display:flex;gap:8px;align-items:center}
+.dg svg{width:100%;height:auto;display:block}
+.revlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.ri{border:1px solid #f3d2b0;border-left:4px solid var(--rev);border-radius:8px;padding:10px 12px;background:#fff}
+.ri b{display:block;color:var(--ink);margin-bottom:3px}
+.ri p{margin:0;font-size:13px;color:var(--sub)}
+.ri .src{font-size:11.5px;color:var(--faint);margin-top:4px}
+/* drawer */
+.drawer{position:fixed;top:0;right:0;width:min(470px,95vw);height:100vh;background:#fff;border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(15,23,42,.15);transform:translateX(105%);transition:transform .18s;z-index:50;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.drawer header{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.drawer header h3{margin:0;font-size:16px;color:var(--navy)}
+.drawer header .meta{font-size:12.5px;color:var(--sub);margin-top:3px}
+.drawer .x{margin-left:auto;border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer}
+.drawer .db{padding:16px 18px;overflow:auto}
+.ba{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;margin-bottom:14px;align-items:stretch}
+.ba .s{border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.ba .s .h{font-size:11.5px;font-weight:700;color:var(--sub);margin-bottom:6px}
+.ba .mid{display:grid;place-items:center;color:var(--navy2);font-weight:800}
+.kv{margin:0 0 12px}
+.kv dt{font-size:12px;font-weight:700;color:var(--sub);margin-bottom:3px}
+.kv dd{margin:0;font-size:13.5px;white-space:pre-wrap}
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.2);display:none;z-index:45}
+.scrim.on{display:block}
+@media (max-width:1250px){.cards{grid-template-columns:repeat(4,1fr)}.dgs{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff;font-size:11px}
+  .top .tbtn,.ctrl,.tabs,.drawer,.scrim{display:none!important}
+  .top{background:#fff;color:#000;padding:0 0 6px}
+  .wrap{max-width:none;padding:0}
+  .panel{display:block!important;break-before:page}
+  .panel:first-child{break-before:auto}
+  table.mx td.cell{height:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <div class="eyebrow">04 · 2단계 IAM · NAT·Firewall·IPS 통합 반영</div>
+    <h1>IAM 권한 매트릭스 변경 전후 비교</h1>
+  </div>
+  <div class="sp"></div>
+  <a class="tbtn" href="./index.html" style="text-decoration:none">문서 홈</a>
+</div>
+
+<div class="wrap">
+  <div class="status">
+    <div class="pill"><span class="dot" style="background:#16a34a"></span><b>인프라 통합 완료</b> NAT 삭제 · IPS에 NAT·Firewall·Snort 3 통합 · EIP 이전 · IPS 서브넷 Public 전환</div>
+    <div class="pill"><span class="dot" style="background:#1d4ed8"></span><b>IAM 정책 변경 미적용</b> 변경 후 매트릭스 = 변경 설계안</div>
+    <div class="pill"><span class="dot" style="background:#9ca3af"></span>변경 전 = 기존 발표 자료(2단계 IAM 설계안) 기준</div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="ctrl">
+    <div class="grp"><span class="l">보기</span>
+      <div class="seg" id="mode"><button data-v="before">변경 전</button><button data-v="after">변경 후 (설계안)</button><button data-v="compare" class="on">전후 비교</button></div>
+    </div>
+    <div class="grp"><span class="l">항목</span>
+      <div class="seg" id="scope"><button data-v="all" class="on">전체 권한</button><button data-v="changed">변경된 항목만</button></div>
+    </div>
+    <div class="grp"><span class="l">직무</span><select id="roleSel"></select></div>
+    <div class="grp"><span class="l">리소스</span><select id="resSel"></select></div>
+    <div class="legend">
+      <span class="v M">관리</span>생성·변경·삭제
+      <span class="v U">사용</span>접속·실행
+      <span class="v R">조회</span>읽기 전용
+      <span class="v X">거부</span>
+      <span class="v N">–</span>권한 없음
+      <span style="display:inline-block;width:18px;height:14px;border-radius:3px;background:var(--chg-bg);box-shadow:inset 0 0 0 2px var(--chg-bd)"></span>변경 확정
+      <span style="display:inline-block;width:18px;height:14px;border-radius:3px;background:var(--rev-bg);box-shadow:inset 0 0 0 2px var(--rev)"></span>검토 필요
+    </div>
+  </div>
+
+  <div class="board">
+    <div class="tabs" id="tabs"></div>
+    <div id="panels"></div>
+  </div>
+
+  <section class="sec">
+    <header><h2>구조도</h2><span class="hint">NAT·IPS 통합 전후 구조와 네트워크·보안 담당자의 서버 접근 구조</span></header>
+    <div class="body"><div class="dgs" id="dgs"></div></div>
+  </section>
+
+  <section class="sec">
+    <header><h2>별도 검토 사항</h2><span class="hint">매트릭스 값은 바꾸지 않았고, 발표 자료로 확인할 수 없거나 실제 설정과 다른 부분입니다</span></header>
+    <div class="body"><div class="revlist" id="revlist"></div></div>
+  </section>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <header><div><h3 id="dT"></h3><div class="meta" id="dM"></div></div><button class="x" id="dX">닫기 ✕</button></header>
+  <div class="db" id="dB"></div>
+</aside>
+
+<script>
+"use strict";
+/* ============================================================
+   1. 권한 값 정의 (기존 발표 자료 체계 그대로)
+   ============================================================ */
+const VAL = {
+  M:{label:'관리', cls:'M'},   // 생성·변경·삭제
+  U:{label:'사용', cls:'U'},   // 접속·실행
+  C:{label:'접속', cls:'C'},   // 서버 접속 (②)
+  R:{label:'조회', cls:'R'},   // 읽기 전용
+  X:{label:'거부', cls:'X'},   // 명시적 거부
+  '-':{label:'–', cls:'N'},    // 권한 없음
+  A:{label:'허용', cls:'U'},   // ③ Role 권한 허용
+  K:{label:'검토', cls:'Q'},   // ③ 기존 설계의 '검토'(로그 수집 시 부착)
+  T1:{label:'토픽 1개만', cls:'U'},
+  NR:{label:'noreply@만', cls:'U'}
+};
+const JOBS = [
+  {id:'admin', job:'총괄',   grp:'404-Admin',      who:'현수빈'},
+  {id:'dev',   job:'개발',   grp:'404-Developer',  who:'한강현'},
+  {id:'ops',   job:'운영',   grp:'404-Operator',   who:'김동완'},
+  {id:'net',   job:'네트워크', grp:'404-Network',   who:'최승연'},
+  {id:'sec',   job:'보안',   grp:'404-Security',   who:'천주현'},
+  {id:'mon',   job:'관제',   grp:'404-Monitoring', who:'백승민'}
+];
+const SRV = [
+  {id:'nat', name:'NAT',  nameA:'기존 NAT (삭제)', role:'404-nat-role'},
+  {id:'ips', name:'IPS',  nameA:'통합 IPS',        role:'404-ips-role'},
+  {id:'web', name:'WEB',  nameA:'WEB',            role:'404-web-role'},
+  {id:'was', name:'WAS',  nameA:'WAS',            role:'404-was-role'},
+  {id:'db',  name:'DB',   nameA:'DB',             role:'404-db-role'}
+];
+
+/* 행 정의: b = 변경 전 값, a = 변경 후 값 (생략 시 b와 동일), n = 셀별 설명, review = 셀별 검토 필요 표시 */
+function row(o){ o.a = o.a || o.b.slice(); o.n = o.n || {}; o.review = o.review || {}; return o; }
+
+/* ============================================================
+   2. 매트릭스 ① 직무별 AWS 자원 접근 권한 (RBAC) — 발표 자료 값
+   열 순서: 총괄 · 개발 · 운영 · 네트워크 · 보안 · 관제
+   ============================================================ */
+const RBAC = [
+  row({cat:'계정', name:'IAM', b:['M','-','-','-','R','-']}),
+  row({cat:'서버', name:'EC2 · WEB/WAS', b:['M','U','M','R','R','R']}),
+  row({cat:'서버', name:'EC2 · DB', b:['M','-','M','R','R','R']}),
+  row({cat:'서버', name:'EC2 · NAT', nameA:'EC2 · 기존 NAT (삭제)', b:['M','-','R','M','R','R'], a:['-','-','-','-','-','-'],
+    why:'NAT 인스턴스를 삭제해서 이 자원에 대한 권한은 대상이 없습니다.',
+    how:'404-Net-NATManage 정책의 대상 조건을 ServerRole=NAT에서 ServerRole=IPS로 옮깁니다 (아래 통합 IPS 행). 다른 직무의 조회 권한은 AWS 관리형 정책이라 바꿀 것이 없고, 대상만 없어집니다.',
+    caution:'ServerRole=NAT 조건을 정책에 남겨 두면 같은 태그를 단 인스턴스가 다시 생길 때 권한이 되살아납니다.',
+    n:{net:'기존: 404-Net-NATManage로 NAT 시작·중지·재부팅. 변경: 같은 권한을 통합 IPS 대상으로 이전.'}}),
+  row({cat:'서버', name:'EC2 · IPS', nameA:'EC2 · 통합 IPS', b:['M','-','R','R','M','R'], a:['M','-','R','M','M','R'],
+    why:'NAT·Firewall 기능이 통합 IPS로 들어와서, 네트워크 담당이 기존 NAT에서 갖던 인스턴스 관리 권한(시작·중지·재부팅)을 통합 IPS로 옮깁니다.',
+    how:'404-Net-NATManage의 조건을 ServerRole=NAT → ServerRole=IPS로 바꿉니다. 허용 작업은 기존과 같은 StartInstances·StopInstances·RebootInstances만이고, RunInstances·TerminateInstances(생성·삭제)는 넣지 않습니다. 같은 정책의 DenyEBSView 문은 유지합니다.',
+    verify:'네트워크 계정으로 통합 IPS reboot/stop/start 성공 · WEB·WAS·DB 대상 UnauthorizedOperation · run-instances·terminate-instances 거부',
+    caution:'SSM 접속 권한(② 매트릭스)과 EC2 리소스 관리 권한은 다른 권한입니다.\n통합 IPS를 중지하면 Snort 검사와 내부 서버의 외부 통신이 함께 끊기고, 보안 담당도 같은 관리 권한을 가집니다. 중지·재부팅 전에는 두 담당이 서로 알리는 운영 절차를 두는 것이 좋습니다.',
+    n:{net:'조회 → 관리: 기존 NAT 관리 권한(시작·중지·재부팅)을 통합 IPS로 이전. 생성·삭제는 부여하지 않음.', sec:'기존 IPS 관리 권한(404-Sec-IPSManage) 유지.'}}),
+  row({cat:'네트워크·보안', name:'VPC · SG · NACL · 라우팅', b:['M','-','R','M','R','R'],
+    n:{net:'변경 없음. IPS 서브넷 Private→Public 전환과 라우팅 변경은 기존 관리 권한으로 수행했습니다.'}}),
+  row({cat:'네트워크·보안', name:'ALB · ACM', b:['M','R','R','M','R','R']}),
+  row({cat:'네트워크·보안', name:'WAF', b:['M','-','R','R','M','R']}),
+  row({cat:'운영·관제', name:'SSM 접속', b:['M','U','U','U','U','-'],
+    n:{net:'값은 그대로 \'사용\'입니다. 접속 대상 서버만 NAT → 통합 IPS로 바뀌며, ② 서버 접속 매트릭스에 반영했습니다.'}}),
+  row({cat:'운영·관제', name:'CloudWatch 경보', b:['M','-','R','R','R','M']}),
+  row({cat:'운영·관제', name:'CloudTrail', b:['M','-','-','-','R','R']})
+];
+
+/* ============================================================
+   3. 매트릭스 ② 서버별 접속 권한 (ABAC) — 발표 자료 값
+   ============================================================ */
+const ABAC = [
+  row({cat:'NAT', name:'NAT', nameA:'기존 NAT (삭제)', tag:'ServerRole=NAT', b:['C','-','-','C','-','X'], a:['-','-','-','-','-','X'],
+    why:'NAT 인스턴스를 삭제했습니다.',
+    how:'404-SSM-Network의 StartSession 조건에서 NAT를 뺍니다 (아래 통합 IPS 변경과 같은 정책 수정). 총괄은 정책 변경 없이 대상만 없어집니다.',
+    caution:'NAT 값을 조건에 남기면 같은 태그의 인스턴스가 생길 때 네트워크 담당 접속이 자동으로 열립니다.',
+    n:{net:'접속 → –: 서버 삭제로 접속 대상 없음.'}}),
+  row({cat:'IPS', name:'IPS', nameA:'통합 IPS', tag:'ServerRole=IPS', b:['C','-','-','-','C','X'], a:['C','-','-','C','C','X'],
+    why:'NAT·Firewall이 통합 IPS로 들어와서 네트워크 담당도 이 서버에서 업무를 해야 합니다.',
+    how:'404-SSM-Network StartSession 조건\n변경 전: "ssm:resourceTag/ServerRole": ["NAT"]\n변경 후: "ssm:resourceTag/ServerRole": ["IPS"]\nShell 문서 한정·본인 세션만 종료 문은 그대로 둡니다. ServerRole 태그 자체는 바꾸지 않습니다.',
+    verify:'1) 네트워크 계정으로 start-session --target <통합 IPS> 성공\n2) 세션에서 whoami → team404-network\n3) WEB·WAS·DB 대상 start-session → AccessDenied',
+    caution:'Run As 대상 계정 team404-network가 통합 IPS에 아직 없습니다 (기술문서 4.8: IPS에는 team404-admin·team404-security만 생성). 계정이 없으면 세션이 실패하므로 정책 변경과 함께 만들어야 합니다.\nsudoers는 기존 NAT에서 쓰던 "iptables -t nat -S" 조회만 있습니다. NAT·Firewall 변경 명령을 추가할지는 보안 담당과 협의해 정합니다.',
+    n:{net:'– → 접속: 404-SSM-Network 허용 대상에 ServerRole=IPS 추가.', sec:'기존 IPS 접속 권한 유지 (404-SSM-Security).'}}),
+  row({cat:'WEB', name:'WEB', tag:'ServerRole=WEB', b:['C','C','C','-','-','X']}),
+  row({cat:'WAS', name:'WAS', tag:'ServerRole=WAS', b:['C','C','C','-','-','X']}),
+  row({cat:'DB',  name:'DB',  tag:'ServerRole=DB',  b:['C','-','C','-','-','X']})
+];
+
+/* ============================================================
+   4. 매트릭스 ③ 서버별 EC2 IAM Role — 발표 자료 값
+   열 순서: NAT · IPS · WEB · WAS · DB
+   ============================================================ */
+const ROLE_INFO = [
+  {name:'IAM Role', b:['404-nat-role','404-ips-role','404-web-role','404-was-role','404-db-role'], a:['404-nat-role (정리 대상)','404-ips-role','404-web-role','404-was-role','404-db-role']},
+  {name:'운영 상태', b:['Running','Running','Running','Running','Running'], a:['삭제됨','Running','Running','Running','Running']}
+];
+const NAT_ROLE_NOTE = {
+  why:'NAT 인스턴스를 삭제해서 404-nat-role을 쓰는 서버가 없습니다.',
+  how:'404-nat-role은 404-ips-role에 합치지 않고 정리합니다.\n순서: remove-role-from-instance-profile → delete-instance-profile → 정책 분리 → delete-role',
+  caution:'NAT와 iptables는 Linux 안에서 동작하는 기능이라 AWS API 권한이 필요 없습니다. 그래서 NAT 기능이 통합 IPS로 와도 404-ips-role에 권한을 더하지 않습니다.'
+};
+const ROLE = [
+  row({cat:'SSM', name:'SSM', b:['A','A','A','A','A'], a:['-','A','A','A','A'], ...NAT_ROLE_NOTE,
+    n:{ips:'변경 없음. NAT Role 권한을 옮기지 않습니다.'}}),
+  row({cat:'CloudWatch', name:'CloudWatch', b:['K','A','K','K','K'], a:['-','A','K','K','K'], ...NAT_ROLE_NOTE,
+    n:{web:'기존 설계: 로그 수집 시에만 부착 (검토).', was:'기존 설계: 로그 수집 시에만 부착 (검토).', db:'기존 설계: 로그 수집 시에만 부착 (검토).', ips:'기존 설계대로 허용. 통합 IPS의 Snort·방화벽 로그 수집에 사용합니다.'}}),
+  row({cat:'SNS', name:'SNS', b:['-','T1','-','-','-'], n:{ips:'지정 토픽 1개(404-security-alerts)에만 발행. 변경 없음.'}}),
+  row({cat:'SES', name:'SES', b:['-','-','-','NR','-'], n:{was:'발표 자료 기준 noreply@만 발신 허용. 실제 정책 주소는 별도 검토 사항 참고.'}})
+];
+
+/* ============================================================
+   5. 매트릭스 목록
+   ============================================================ */
+const MATS = [
+  {id:'rbac', tab:'① 직무별 AWS 자원 접근 권한', title:'직무별 AWS 자원 접근 권한', kind:'job', rows:RBAC,
+   desc:'RBAC · IAM 그룹 6개 · 전체 18개 자원 중 주요 11개', foot:'EC2 목록 조회 API는 자원별 제한이 불가합니다. 기존 권한 유형(관리·사용·조회·–)을 그대로 사용했습니다.'},
+  {id:'abac', tab:'② 서버별 접속 권한', title:'서버 접속은 태그로 제한', kind:'job', rows:ABAC,
+   desc:'ABAC · SSM Session Manager + ServerRole 태그', foot:'관제는 SSM 명시 거부 (CloudWatch로 분석). 태그 변경은 총괄만 가능하며 ServerRole 태그 자체는 바꾸지 않습니다.'},
+  {id:'role', tab:'③ 서버별 EC2 IAM Role', title:'서버 권한도 서버별 Role로 분리', kind:'srv', rows:ROLE, info:ROLE_INFO,
+   desc:'서버 → AWS · 인스턴스 프로파일', foot:'발표 자료에 없는 실제 IAM 권한(KMS 등)은 추가하지 않고 별도 검토 사항에 적었습니다.'}
+];
+
+/* ============================================================
+   6. 별도 검토 사항 (매트릭스 밖)
+   ============================================================ */
+const REVIEWS = [
+  {t:'통합 IPS 중지·재부팅 운영 절차', p:'네트워크·보안 담당이 모두 통합 IPS 관리(시작·중지·재부팅) 권한을 가집니다. 중지하면 Snort 검사와 외부 통신이 함께 끊기므로 실행 전 서로 알리는 절차를 정해 두세요. 권한 자체는 확정입니다.', s:'매트릭스 ① 통합 IPS 행 · 운영 절차'},
+  {t:'통합 IPS의 Run As 계정', p:'통합 IPS에 team404-network 계정이 없어 ② 변경을 적용하면 세션이 실패합니다. 계정 생성과 sudoers 범위(현재 iptables -t nat -S 조회만)를 함께 정해야 합니다.', s:'TEAM 404 기술문서 4.8 · 서버 내부 설정 (설명에만 포함)'},
+  {t:'KMS 등 발표 자료에 없는 권한', p:'KMS·VPC Endpoint 같은 권한은 발표 자료 매트릭스에 없어 추가하지 않았습니다. 키 정책·엔드포인트 정책은 현재 구성을 확인한 뒤 따로 다룹니다.', s:'요청 사항: 임의 추가 금지'},
+  {t:'SES 발신 주소', p:'발표 자료는 noreply@만 허용으로 되어 있지만, 12/02 수집한 404-was-role 인라인 정책의 FromAddress는 reply@team404.kro.kr입니다. 어느 쪽이 맞는지 확인이 필요합니다.', s:'12/02 수집 데이터 · 매트릭스 ③ 값은 발표 자료 기준 유지'},
+  {t:'CloudWatch "검토" 표시', p:'발표 자료는 IPS 외 Role을 "검토(로그 수집 시 부착)"로 표시하지만, 12/02 수집 기준 5개 Role 모두 CloudWatchAgentServerPolicy가 부착되어 있습니다.', s:'12/02 수집 데이터'},
+  {t:'공통 관리자 그룹 잔존', p:'404-team(AdministratorAccess) 그룹이 남아 있는 동안에는 직무별 그룹 권한이 실제로 적용되지 않습니다. 기술문서상 운영 담당 1명만 분리되어 있습니다.', s:'TEAM 404 기술문서 4.8 마 · 12/02 수집 데이터'},
+  {t:'공용 Role 잔존', p:'404-ec2-ssm, 404-web-ses-role이 계정에 남아 있습니다. 404-nat-role 정리와 함께 사용처를 확인하고 정리 여부를 정합니다.', s:'12/02 수집 데이터'}
+];
+
+/* ============================================================
+   7. 상태 · 계산
+   ============================================================ */
+const st = {tab:'rbac', mode:'compare', scope:'all', job:'all', res:'all', sel:null};
+const cols = m => m.kind === 'job' ? JOBS : SRV;
+function cells(m){
+  const out = [];
+  m.rows.forEach((r,ri) => cols(m).forEach((c,ci) => {
+    const b = r.b[ci], a = r.a[ci];
+    const rev = !!r.review[c.id];
+    out.push({m, r, ri, c, ci, b, a, changed: b !== a, rev});
+  }));
+  return out;
+}
+function stats(){
+  let ch = 0, rev = 0, conf = 0; const per = {};
+  MATS.forEach(m => { per[m.id] = {ch:0, rev:0};
+    cells(m).forEach(x => { if(x.changed){ ch++; per[m.id].ch++; if(x.rev){ rev++; per[m.id].rev++; } else conf++; } else if(x.rev){ rev++; per[m.id].rev++; } }); });
+  return {ch, rev, conf, per};
+}
+const vHtml = (k, extra) => `<span class="v ${VAL[k].cls}">${VAL[k].label}${extra||''}</span>`;
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ============================================================
+   8. 렌더링
+   ============================================================ */
+function renderCards(){
+  const s = stats();
+  const C = (k,v,d,cls) => `<div class="card ${cls||''}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  const ar = '<span class="ar">→</span>';
+  document.getElementById('cards').innerHTML =
+    C('IAM 그룹', `6${ar}6<small>개</small>`, '직무별 그룹 유지') +
+    C('권한 매트릭스', `3${ar}3<small>개</small>`, 'RBAC · ABAC · EC2 Role') +
+    C('운영 EC2', `5${ar}4<small>대</small>`, 'NAT 인스턴스 삭제') +
+    C('EC2 IAM Role 설계', `5${ar}4<small>개</small>`, '404-nat-role 정리 (설계안)') +
+    C('네트워크 중계 서버', `2${ar}1<small>대</small>`, 'NAT + IPS → 통합 IPS') +
+    C('변경된 권한', `${s.ch}<small>셀</small>`, `변경 확정 ${s.conf}` + (s.ch - s.conf ? ` · 검토 중 ${s.ch - s.conf}` : ''), 'chg') +
+    C('검토 필요 권한', `${s.rev}<small>셀</small>`, `별도 검토 사항 ${REVIEWS.length}건`, s.rev ? 'rev' : '');
+}
+function renderTabs(){
+  const s = stats();
+  document.getElementById('tabs').innerHTML = MATS.map(m =>
+    `<button class="tab ${st.tab===m.id?'on':''}" data-tab="${m.id}">${m.tab} <span class="n">변경 ${s.per[m.id].ch}</span>${s.per[m.id].rev?`<span class="n r">검토 ${s.per[m.id].rev}</span>`:''}</button>`).join('');
+}
+function renderFilters(){
+  const m = MATS.find(x => x.id === st.tab);
+  const rs = document.getElementById('roleSel');
+  if(m.kind === 'job'){
+    rs.disabled = false;
+    rs.innerHTML = `<option value="all">전체 직무</option>` + JOBS.map(j => `<option value="${j.id}" ${st.job===j.id?'selected':''}>${j.job} · ${j.grp}</option>`).join('');
+  } else { rs.disabled = true; rs.innerHTML = `<option>서버별 매트릭스</option>`; }
+  const names = m.rows.map(r => (st.mode==='before' ? r.name : (r.nameA || r.name)));
+  if(st.res !== 'all' && !m.rows[st.res]) st.res = 'all';
+  document.getElementById('resSel').innerHTML = `<option value="all">전체 리소스</option>` + names.map((n,i) => `<option value="${i}" ${String(st.res)===String(i)?'selected':''}>${esc(n)}</option>`).join('');
+  document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mode));
+  document.querySelectorAll('#scope button').forEach(b => b.classList.toggle('on', b.dataset.v === st.scope));
+}
+function cellHtml(x){
+  const key = `${x.m.id}|${x.ri}|${x.c.id}`;
+  let inner, cls = 'cell';
+  const revTxt = x.rev ? '<span class="rv">검토 중</span>' : '';
+  if(st.mode === 'before') inner = vHtml(x.b);
+  else if(st.mode === 'after'){ inner = vHtml(x.a) + revTxt; if(x.changed) cls += x.rev ? ' review' : ' changed'; }
+  else {
+    if(x.changed){ inner = `<span class="cmp"><span class="from">${vHtml(x.b)}</span><span class="arr">→</span>${vHtml(x.a)}</span>${revTxt}`; cls += x.rev ? ' review' : ' changed'; }
+    else inner = vHtml(x.a);
+  }
+  if(st.mode !== 'before' && x.changed) inner += `<span class="mk">${x.rev?'검토':'변경'}</span>`;
+  if(st.sel === key) cls += ' sel';
+  return `<td class="${cls}" data-key="${key}" title="${esc(x.c.job||x.c.name)} · 클릭하면 상세">${inner}</td>`;
+}
+function resLabel(m, r){
+  const nm = st.mode === 'before' ? r.name : (r.nameA || r.name);
+  const renamed = st.mode === 'compare' && r.nameA && r.nameA !== r.name;
+  let h = (renamed ? `<span class="old">${esc(r.name)}</span>` : '') + esc(nm);
+  if(r.tag) h += `<span class="rn"><span class="tagc">${esc(r.tag)}</span>${st.mode!=='before' && r.cat==='NAT' ? ' · 대상 서버 없음' : ''}</span>`;
+  return h;
+}
+function renderMatrix(m){
+  const cs = cols(m);
+  const vis = cs.map((c,i) => i).filter(i => m.kind !== 'job' || st.job === 'all' || cs[i].id === st.job);
+  const head = `<tr>${m.id==='rbac'?'<th>구분</th>':''}<th style="text-align:left;padding-left:14px">${m.id==='rbac'?'자원':m.id==='abac'?'서버 · 서버 태그':'권한'}</th>` +
+    vis.map(i => {
+      const c = cs[i];
+      if(m.kind === 'job') return `<th><span class="nm">${c.job}</span><span class="who">${c.grp} · ${c.who}</span></th>`;
+      const nm = st.mode === 'before' ? c.name : c.nameA;
+      return `<th><span class="nm">${esc(nm)}</span><span class="who">${c.role}</span></th>`;
+    }).join('') + `</tr>`;
+  const all = cells(m);
+  let body = '', shown = 0, lastCat = null;
+  const rowsToShow = m.rows.map((r,ri) => ({r,ri})).filter(({r,ri}) => {
+    if(st.res !== 'all' && String(ri) !== String(st.res)) return false;
+    if(st.scope === 'changed') return vis.some(i => r.b[i] !== r.a[i] || r.review[cs[i].id]);
+    return true;
+  });
+  // rowspan for 구분 (RBAC)
+  const catCount = {};
+  rowsToShow.forEach(({r}) => catCount[r.cat] = (catCount[r.cat]||0) + 1);
+  rowsToShow.forEach(({r,ri}) => {
+    shown++;
+    let tr = '<tr>';
+    if(m.id === 'rbac'){ if(r.cat !== lastCat){ tr += `<td class="cat" rowspan="${catCount[r.cat]}">${esc(r.cat)}</td>`; lastCat = r.cat; } }
+    tr += `<td class="res">${resLabel(m,r)}</td>`;
+    vis.forEach(i => { const x = all.find(y => y.ri === ri && y.ci === i); tr += cellHtml(x); });
+    body += tr + '</tr>';
+  });
+  if(m.info && st.res === 'all' && st.scope === 'all'){
+    m.info.forEach(inf => {
+      body += `<tr class="inforow"><td class="res" style="color:var(--sub)">${esc(inf.name)} <span class="rn">참고 정보 · 권한 집계 제외</span></td>` +
+        vis.map(i => {
+          const b = inf.b[i], a = inf.a[i], ch = b !== a;
+          const v = st.mode === 'before' ? esc(b) : st.mode === 'after' ? esc(a) : (ch ? `<span style="text-decoration:line-through;opacity:.55">${esc(b)}</span> → <b>${esc(a)}</b>` : esc(a));
+          return `<td class="cell">${v}</td>`;
+        }).join('') + '</tr>';
+    });
+  }
+  const tag = st.mode === 'before' ? '<span class="basetag">변경 전 · 기존 발표 자료</span>' : st.mode === 'after' ? '<span class="designtag">변경 후 · 변경 설계안 (IAM 미적용)</span>' : '<span class="basetag">변경 전</span> → <span class="designtag">변경 설계안</span>';
+  let h = `<div class="ptitle"><h2>${esc(m.title)}</h2><span class="desc">${esc(m.desc)}</span>${tag}</div>`;
+  h += shown ? `<table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table>` : `<div class="empty">조건에 맞는 항목이 없습니다.</div>`;
+  h += `<div class="foot">${esc(m.foot)}</div>`;
+  h += notesHtml(m);
+  h += changeListHtml(m);
+  return h;
+}
+function notesHtml(m){
+  const after = st.mode !== 'before';
+  if(m.id === 'abac') return `<div class="notes">
+    <div class="note"><h4>① 접속 통제 · ServerRole 태그</h4>
+      <div class="flow"><span class="b">네트워크 그룹</span><span class="a">→</span>${after
+        ? `<span class="b del">ServerRole=NAT 일치</span><span class="b hl">ServerRole=IPS 일치</span>`
+        : `<span class="b hl">ServerRole=NAT 일치</span>`}<span class="a">→</span><span class="b">세션 허용</span></div>
+      <p>태그 변경은 총괄만 가능 · 관제는 SSM 거부, CloudWatch로 분석</p></div>
+    <div class="note"><h4>② 서버 안 작업 통제 · Run As</h4>
+      <div class="flow"><span class="b">공용 ssm-user</span><span class="a">→</span><span class="b hl">직무별 Linux 계정</span><span class="a">→</span><span class="b">sudo 범위 제한</span></div>
+      <p>${after ? '통합 IPS에 team404-network 계정 생성 필요 (현재 admin·security만). 매트릭스에는 넣지 않고 설명에만 포함합니다.' : '네트워크 담당은 NAT 서버에서 team404-network로 접속'}</p></div></div>`;
+  if(m.id === 'role') return `<div class="notes">
+    <div class="note"><h4>탈취 대비</h4><p>SNS·SES는 지정 토픽·주소만 허용해 사칭 메일·스팸 발송을 막습니다.</p></div>
+    <div class="note"><h4>WEB 보호</h4><p>IMDSv2 필수로 SSRF를 통한 자격 증명 탈취를 막습니다.</p></div>
+    <div class="note"><h4>NAT Role 처리</h4><p>${after ? '404-nat-role은 404-ips-role에 합치지 않고 정리합니다. NAT·iptables는 Linux 기능이라 AWS 권한이 필요 없습니다.' : '현재: 공용 Role 2개 → 목표: 서버별 Role 5개, 필요한 권한만'}</p></div></div>`;
+  return '';
+}
+function changeListHtml(m){
+  const list = cells(m).filter(x => x.changed || x.rev);
+  if(!list.length) return '';
+  const nm = x => m.kind === 'job' ? x.c.job : x.c.nameA;
+  return `<div class="chlist"><h3>이 매트릭스의 변경 항목 <span class="kind">변경 확정 ${list.filter(x=>!x.rev).length}</span>${list.some(x=>x.rev)?`<span class="kind r">검토 필요 ${list.filter(x=>x.rev).length}</span>`:''}</h3>
+    <table class="cl"><thead><tr><th style="width:90px">구분</th><th style="width:230px">대상</th><th style="width:140px">열</th><th style="width:190px">변경 전 → 변경 후</th><th>변경 이유</th></tr></thead><tbody>` +
+    list.map(x => `<tr data-key="${m.id}|${x.ri}|${x.c.id}"><td><span class="kind ${x.rev?'r':''}">${x.rev?'검토 필요':'변경 확정'}</span></td><td>${esc(x.r.nameA||x.r.name)}</td><td>${esc(nm(x))}</td>`+
+      `<td>${VAL[x.b].label} → ${VAL[x.a].label}${x.rev?' (검토 중)':''}</td><td>${esc((x.r.n[x.c.id]||x.r.why||'').split('\n')[0])}</td></tr>`).join('') +
+    `</tbody></table></div>`;
+}
+function renderPanels(){
+  document.getElementById('panels').innerHTML = MATS.map(m => `<div class="panel" style="display:${st.tab===m.id?'block':'none'}">${renderMatrix(m)}</div>`).join('');
+}
+
+/* ============================================================
+   9. 구조도 (SVG)
+   ============================================================ */
+function box(x,y,w,h,t,s,o){ o=o||{};
+  return `<g opacity="${o.op||1}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${o.fill||'#fff'}" stroke="${o.st||'#cfd8e6'}" stroke-width="${o.sw||1.4}" ${o.dash?'stroke-dasharray="5 4"':''}/>`+
+    `<text x="${x+w/2}" y="${y+(s?h/2-3:h/2+5)}" text-anchor="middle" font-size="${o.fs||13}" font-weight="700" fill="${o.tc||'#14213d'}">${t}</text>`+
+    (s?`<text x="${x+w/2}" y="${y+h/2+13}" text-anchor="middle" font-size="10.5" fill="#6b7280">${s}</text>`:'')+`</g>`; }
+function line(x1,y1,x2,y2,c,d,w){ return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c||'#9ca3af'}" stroke-width="${w||1.6}" ${d?'stroke-dasharray="5 4"':''} marker-end="url(#a${(c||'#9ca3af').slice(1)})"/>`; }
+function defs(cs){ return '<defs>'+cs.map(c=>`<marker id="a${c.slice(1)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="${c}"/></marker>`).join('')+'</defs>'; }
+function infra(after){
+  let s = `<svg viewBox="0 0 520 250" xmlns="http://www.w3.org/2000/svg" font-family="inherit">${defs(['#9ca3af','#1d4ed8','#7c3aed'])}`;
+  s += box(10,20,86,36,'Internet','',{fill:'#f3f6fb'}) + box(10,100,86,36,'IGW','',{fill:'#f3f6fb'}) + line(53,56,53,100);
+  s += `<rect x="116" y="8" width="396" height="234" rx="10" fill="none" stroke="#1d4ed8" stroke-dasharray="6 4"/><text x="126" y="24" font-size="11" font-weight="700" fill="#1d4ed8">VPC 10.0.0.0/16</text>`;
+  if(!after){
+    s += box(130,40,170,52,'NAT 서버','10.0.1.25 · NAT + iptables FW',{st:'#1d4ed8',sw:2});
+    s += box(130,118,170,52,'IPS 서버','10.0.2.90 · Snort (Private)',{st:'#7c3aed',sw:2});
+    s += line(96,118,130,70,'#9ca3af') + line(215,92,215,118,'#9ca3af');
+    s += `<text x="306" y="70" font-size="11" fill="#1d4ed8" font-weight="700">EIP</text>`;
+  } else {
+    s += box(130,40,200,64,'통합 IPS','10.0.2.90 · NAT + Firewall + Snort 3',{st:'#1d4ed8',sw:2.4,fill:'#f5f8ff'});
+    s += `<text x="336" y="70" font-size="11" fill="#1d4ed8" font-weight="700">EIP 이전 · Public</text>`;
+    s += box(346,122,150,42,'기존 NAT 서버','10.0.1.25 · 삭제',{st:'#dc2626',dash:true,op:.6,tc:'#b91c1c'});
+    s += line(96,118,130,74,'#1d4ed8',false,2);
+  }
+  s += box(130,190,100,40,'WEB','10.0.11.171') + box(244,190,100,40,'WAS','10.0.13.36') + box(358,190,100,40,'DB','10.0.12.48');
+  s += after ? line(230,104,230,190,'#1d4ed8',true) : line(215,170,190,190,'#7c3aed',true);
+  return s + '</svg>';
+}
+function access(after){
+  let s = `<svg viewBox="0 0 520 250" xmlns="http://www.w3.org/2000/svg" font-family="inherit">${defs(['#16a34a','#9ca3af','#dc2626'])}`;
+  s += box(8,40,176,46,'네트워크 담당','404-Network · team404-network',{st:'#16a34a',sw:1.8,fs:12.5});
+  s += box(8,150,176,46,'보안 담당','404-Security · team404-security',{st:'#7c3aed',sw:1.8,fs:12.5});
+  s += `<text x="260" y="22" text-anchor="middle" font-size="11" fill="#6b7280" font-weight="700">SSM StartSession · ServerRole 태그 조건</text>`;
+  if(!after){
+    s += box(360,40,146,46,'NAT 서버','ServerRole=NAT') + box(360,150,146,46,'IPS 서버','ServerRole=IPS');
+    s += line(184,63,360,63,'#16a34a',false,2) + line(184,173,360,173,'#16a34a',false,2);
+    s += `<text x="262" y="56" text-anchor="middle" font-size="11" fill="#15803d" font-weight="700">접속</text><text x="262" y="166" text-anchor="middle" font-size="11" fill="#15803d" font-weight="700">접속</text>`;
+  } else {
+    s += box(360,40,146,46,'기존 NAT','삭제 · 대상 없음',{st:'#dc2626',dash:true,op:.55,tc:'#b91c1c'});
+    s += box(360,120,146,76,'통합 IPS','ServerRole=IPS',{st:'#1d4ed8',sw:2.2,fill:'#f5f8ff'});
+    s += line(184,63,350,63,'#dc2626',true) + `<text x="268" y="56" text-anchor="middle" font-size="11" fill="#b91c1c" font-weight="700">접속 → – (삭제)</text>`;
+    s += line(184,72,360,140,'#16a34a',true,2.2) + `<text x="250" y="88" font-size="11" fill="#15803d" font-weight="700">– → 접속 (추가)</text>`;
+    s += line(184,173,360,173,'#16a34a',false,2) + `<text x="272" y="166" text-anchor="middle" font-size="11" fill="#15803d" font-weight="700">접속 (유지)</text>`;
+    s += `<text x="433" y="214" text-anchor="middle" font-size="10.5" fill="#6b7280">서버 안: Run As 계정으로 업무 분리</text>`;
+  }
+  return s + '</svg>';
+}
+function renderDiagrams(){
+  const b = st.mode === 'before', a = st.mode === 'after';
+  const tagB = '<span class="basetag">변경 전</span>', tagA = '<span class="designtag">통합 완료 · IAM은 설계안</span>';
+  let h = '';
+  if(!a) h += `<div class="dg"><h3>NAT · IPS 구조 ${tagB}</h3>${infra(false)}</div>`;
+  if(!b) h += `<div class="dg"><h3>NAT · IPS 구조 (통합 후) <span class="basetag" style="color:#15803d;border-color:#bfe5cb">인프라 통합 완료</span></h3>${infra(true)}</div>`;
+  if(!a) h += `<div class="dg"><h3>네트워크 · 보안 담당 서버 접근 ${tagB}</h3>${access(false)}</div>`;
+  if(!b) h += `<div class="dg"><h3>네트워크 · 보안 담당 서버 접근 ${tagA}</h3>${access(true)}</div>`;
+  document.getElementById('dgs').innerHTML = h;
+  document.getElementById('dgs').style.gridTemplateColumns = (a || b) ? '1fr 1fr' : '1fr 1fr';
+}
+function renderReviews(){
+  document.getElementById('revlist').innerHTML = REVIEWS.map(r => `<div class="ri"><b>${esc(r.t)}</b><p>${esc(r.p)}</p><div class="src">${esc(r.s)}</div></div>`).join('');
+}
+function render(){ renderCards(); renderTabs(); renderFilters(); renderPanels(); renderDiagrams(); }
+
+/* ============================================================
+   10. 상세 패널
+   ============================================================ */
+function openDetail(key){
+  const [mid, ri, cid] = key.split('|');
+  const m = MATS.find(x => x.id === mid), r = m.rows[+ri], ci = cols(m).findIndex(c => c.id === cid), c = cols(m)[ci];
+  const b = r.b[ci], a = r.a[ci], rev = !!r.review[cid], changed = b !== a;
+  st.sel = key;
+  document.getElementById('dT').textContent = (r.nameA || r.name) + ' · ' + (m.kind === 'job' ? c.job : c.nameA);
+  document.getElementById('dM').innerHTML = `${esc(m.tab)} · ${m.kind==='job'?esc(c.grp+' · '+c.who):esc(c.role)} · ` +
+    (rev ? '<span class="kind r">검토 필요</span>' : changed ? '<span class="kind">변경 확정 (설계안)</span>' : '<span class="kind" style="background:#9ca3af">변경 없음</span>');
+  const kv = (t,v) => v ? `<dl class="kv"><dt>${t}</dt><dd>${esc(v)}</dd></dl>` : '';
+  let h = `<div class="ba"><div class="s"><div class="h">변경 전 (기존 발표 자료)</div>${vHtml(b)}</div><div class="mid">→</div><div class="s" style="${changed?(rev?'background:var(--rev-bg);border-color:var(--rev)':'background:var(--chg-bg);border-color:var(--chg-bd)'):''}"><div class="h">변경 후 (변경 설계안)</div>${vHtml(a)}${rev?'<span class="rv">검토 중</span>':''}</div></div>`;
+  h += kv('이 셀 설명', r.n[cid]);
+  if(changed || rev){ h += kv('변경 이유', r.why) + kv('적용 방법', r.how) + kv('검증 방법', r.verify) + kv('주의 사항', r.caution); }
+  else if(!r.n[cid]) h += `<p style="color:var(--sub);font-size:13.5px">NAT·IPS 통합과 관계없는 권한이라 기존 값을 그대로 유지합니다.</p>`;
+  h += `<p style="font-size:12px;color:var(--faint);margin-top:16px">IAM 정책 변경은 아직 적용하지 않았습니다. 변경 후 값은 변경 설계안입니다.</p>`;
+  document.getElementById('dB').innerHTML = h;
+  document.getElementById('drawer').classList.add('on'); document.getElementById('scrim').classList.add('on');
+  renderPanels();
+}
+function closeDetail(){ st.sel = null; document.getElementById('drawer').classList.remove('on'); document.getElementById('scrim').classList.remove('on'); renderPanels(); }
+
+/* ============================================================
+   11. 이벤트
+   ============================================================ */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if(t){ st.tab = t.dataset.tab; st.res = 'all'; render(); return; }
+  const md = e.target.closest('#mode button'); if(md){ st.mode = md.dataset.v; render(); return; }
+  const sc = e.target.closest('#scope button'); if(sc){ st.scope = sc.dataset.v; render(); return; }
+  const k = e.target.closest('[data-key]'); if(k){ openDetail(k.dataset.key); return; }
+});
+document.getElementById('roleSel').addEventListener('change', e => { st.job = e.target.value; renderPanels(); });
+document.getElementById('resSel').addEventListener('change', e => { st.res = e.target.value; renderPanels(); });
+document.getElementById('dX').addEventListener('click', closeDetail);
+document.getElementById('scrim').addEventListener('click', closeDetail);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDetail(); });
+window.addEventListener('beforeprint', () => { document.querySelectorAll('.panel').forEach(p => p.style.display = 'block'); });
+window.addEventListener('afterprint', () => renderPanels());
+renderReviews(); render();
+</script>
+</body>
+</html>
