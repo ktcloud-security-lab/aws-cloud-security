@@ -1,0 +1,25 @@
+.ha-scenarios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.page-ha-failover .ha-scenarios section {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.ha-scenarios h2 { margin-top: 0; }
+.ha-scenarios figure { margin: 12px 0 0; }
+.ha-scenarios figure a { display: block; }
+.ha-scenarios img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ha-scenarios figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
+@media (max-width: 700px) { .ha-scenarios { grid-template-columns: 1fr; } }
+@media print { .page-ha-failover .ha-scenarios section { break-inside: avoid; } }

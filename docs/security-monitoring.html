@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TEAM 404 | 보안관제 구성 및 알림 검증</title>
+  <link rel="stylesheet" href="./assets/theme.css">
+  <link rel="stylesheet" href="./assets/security-monitoring.css">
+</head>
+<body>
+<header class="sitehead">
+  <div class="sitebar">
+    <a class="sitebrand" href="./index.html"><span class="wordmark">TEAM <b>404</b></span><span class="sitesub">PROJECT 3 · TECHNICAL DOCUMENTATION</span></a>
+    <button class="theme-toggle" type="button" aria-pressed="false">◐ 다크 모드</button>
+  </div>
+</header>
+<div class="layout">
+  <aside>
+    <div class="side-label">관련 문서</div>
+    <div class="side-docs"><a href="./index.html">문서 홈</a><a href="./project-plan.html#wbs">심화 프로젝트 실행 계획</a><a href="./ha-failover.html">고가용성 이중화 및 장애 전환 설계</a></div>
+    <div class="side-label">목차</div>
+    <nav class="nav" aria-label="목차"><a href="#alerts">알림 흐름</a><a href="#logs">중앙 로그 수집</a><a href="#discord">Discord 수신 예시</a><a href="#verification">검증 결과</a></nav>
+  </aside>
+  <main>
+    <header class="hero">
+      <div class="eyebrow">CloudWatch · SNS · Discord</div>
+      <h1>보안관제 구성 및 알림 검증</h1>
+      <p class="lead">AWS WAF와 Snort 3의 보안 이벤트를 CloudWatch Logs에 모으고, 설정된 경보를 Discord로 전달한다.</p>
+    </header>
+    <section id="alerts">
+      <h2>Discord 알림 흐름</h2>
+      <div class="arch">
+        <div class="arch-grid">
+          <div class="arch-lane">
+          <h3 class="arch-lane-title">AWS WAF</h3>
+          <div class="arch-node"><b>차단 요청 집계</b><small>BlockedRequests 지표</small></div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="arch-node"><b>CloudWatch Alarm</b><small>5분 동안 5건 이상 차단 시 ALARM</small></div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="arch-node"><b>Amazon SNS → Discord</b><small>보안 알림 채널에 경보 전달</small></div>
+        </div>
+          <div class="arch-lane">
+          <h3 class="arch-lane-title">Snort 3 IPS</h3>
+          <div class="arch-node"><b>Snort 3 로컬 탐지 로그</b><small>통합 NAT·IPS 인스턴스</small></div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="arch-node"><b>CloudWatch Logs → CloudWatch Alarm</b><small>TCP SYN 포트 스캔 의심 이벤트가 5분 동안 5건 이상 탐지되면 ALARM</small></div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="arch-node"><b>Amazon SNS → Discord</b><small>Snort 3 경보를 보안 알림 채널로 전달</small></div>
+        </div>
+        </div>
+      </div>
+      <p>WAF 경보는 차단 건수 지표로 판단한다. 캡처에서 확인한 Snort 3 경보는 TCP SYN 포트 스캔 의심 이벤트의 탐지 건수로 판단한다.</p>
+    </section>
+    <section id="logs">
+      <h2>중앙 로그 수집</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th scope="col">수집 대상</th><th scope="col">CloudWatch Logs에서 확인하는 내용</th><th scope="col">보존 기간</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">AWS WAF</th><td>웹 요청 허용·차단 내역</td><td>30일</td></tr>
+          <tr><th scope="row">통합 NAT·IPS</th><td>CloudWatch Agent가 수집하는 Snort 탐지·인증·시스템·커널 로그</td><td>90일</td></tr>
+          <tr><th scope="row">SSM Session Manager</th><td>관리자 세션 기록</td><td>세션 로그 설정 기준</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section id="discord">
+      <h2>Discord 알림 수신 예시</h2>
+      <p>연동 설정 후 Discord 보안 채널에서 수신한 메시지 중 세 가지를 정리했다.</p>
+      <div class="security-messages">
+        <article class="security-message security-message--alarm">
+          <div class="security-message-meta">
+            <span>TEAM404 Security Bot</span>
+            <time datetime="2026-12-08T16:02:50+09:00">12월 8일 16:02 KST</time>
+          </div>
+          <div class="security-message-title">
+            <h3>AWS WAF 보안 경보</h3><span>ALARM</span>
+          </div>
+          <p class="security-message-source">404-waf-blocked-requests</p>
+          <p>5분 동안 차단 5건 이상</p>
+        </article>
+        <article class="security-message security-message--notice">
+          <div class="security-message-meta">
+            <span>TEAM404 Security Bot</span>
+            <time datetime="2026-12-09T09:44:53+09:00">12월 9일 09:44 KST</time>
+          </div>
+          <div class="security-message-title">
+            <h3>SNS 일반 보안 알림</h3><span>수신</span>
+          </div>
+          <p class="security-message-source">Amazon SNS</p>
+          <p>새 보안 알림이 수신됐다. 상세 내역은 CloudWatch 로그에서 확인한다.</p>
+        </article>
+        <article class="security-message security-message--alarm">
+          <div class="security-message-meta">
+            <span>TEAM404 Security Bot</span>
+            <time datetime="2026-12-09T11:37:13+09:00">12월 9일 11:37 KST</time>
+          </div>
+          <div class="security-message-title">
+            <h3>Snort 3 IPS 보안 경보</h3><span>ALARM</span>
+          </div>
+          <p class="security-message-source">404-snort3-syn-alert</p>
+          <p>5분 동안 TCP SYN 포트 스캔 의심 이벤트 5건 이상 탐지</p>
+        </article>
+      </div>
+    </section>
+    <section id="verification">
+      <h2>검증 결과</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th scope="col">검증 항목</th><th scope="col">확인 결과</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">WAF 경보 수신</th><td>Discord 수신 확인</td></tr>
+          <tr><th scope="row">SNS 일반 알림 수신</th><td>Discord 수신 확인</td></tr>
+          <tr><th scope="row">Snort 3 경보 수신</th><td>Discord 수신 확인</td></tr>
+          <tr><th scope="row">Snort 3 차단</th><td>대표 규칙 1종의 DROP 판정 및 로그 확인</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <footer>근거 문서 · 심화 프로젝트 기술문서 4.9절 및 9.5절, 2026년 12월 8일 WAF 및 12월 9일 SNS·Snort 3 Discord 수신 기록</footer>
+  </main>
+</div>
+<script src="./assets/theme.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TEAM 404 | 데이터 암호화 및 키 관리</title>
+  <link rel="stylesheet" href="./assets/theme.css">
+</head>
+<body>
+<header class="sitehead">
+  <div class="sitebar">
+    <a class="sitebrand" href="./index.html"><span class="wordmark">TEAM <b>404</b></span><span class="sitesub">PROJECT 3 · TECHNICAL DOCUMENTATION</span></a>
+    <button class="theme-toggle" type="button" aria-pressed="false">◐ 다크 모드</button>
+  </div>
+</header>
+<div class="layout">
+  <aside>
+    <div class="side-label">관련 문서</div>
+    <div class="side-docs"><a href="./index.html">문서 홈</a><a href="./project-plan.html#wbs">심화 프로젝트 실행 계획</a><a href="./backup-dr-policy.html">백업 및 재해복구 정책</a></div>
+    <div class="side-label">목차</div>
+    <nav class="nav" aria-label="목차">
+      <a href="#data">데이터 암·복호화</a><a href="#envelope">봉투 암호화</a><a href="#kms">키 관리 및 검증</a><a href="#benchmark">성능 비교</a>
+    </nav>
+  </aside>
+  <main>
+    <header class="hero">
+      <div class="eyebrow">심화 1단계 · A-01 / A-02 / A-03</div>
+      <h1>데이터 암호화 및 키 관리</h1>
+      <p class="lead">AES-256-GCM 프로토타입, AWS KMS로 보호한 백업, CloudShell 성능 측정 결과를 정리했다.</p>
+    </header>
+    <section id="data">
+      <h2>데이터 암·복호화</h2>
+      <p>문자열과 파일을 AES-256-GCM으로 암호화한다. 복호화 시 인증 태그와 추가 인증 데이터(AAD)를 검증하며, 잘못된 키와 암호문 변조를 거부하는 것을 시험했다.</p>
+      <p>회원 이메일은 암호문을 저장하고, 별도 키로 만든 HMAC-SHA-256 조회값으로 일치 검색하는 프로토타입을 구현했다. 중복 가입과 비밀번호 재설정 대상 조회 등을 포함해 자동 시험 18건을 통과했다.</p>
+      <div class="callout">운영 회원 이메일 암호화와 데이터 이관은 별도 과제다. 배포 전 기존 이메일의 정규화·고유성 규칙과 가입·인증 재발송·비밀번호 재설정 흐름을 확인한다.</div>
+    </section>
+    <section id="envelope">
+      <h2>백업 봉투 암호화</h2>
+      <div class="arch">
+        <div class="arch-step"><span>1</span>AWS KMS에서 데이터 키와 암호화된 데이터 키를 받는다.</div>
+        <div class="arch-arrow" aria-hidden="true">↓</div>
+        <div class="arch-step"><span>2</span>데이터 키로 백업 파일을 AES-256-GCM 암호화한다.</div>
+        <div class="arch-arrow" aria-hidden="true">↓</div>
+        <div class="arch-step"><span>3</span>백업 암호문과 암호화된 데이터 키를 S3에 저장한다.</div>
+        <div class="arch-arrow" aria-hidden="true">↓</div>
+        <div class="arch-step"><span>4</span>복구 시 KMS로 데이터 키를 복원하고 백업을 복호화한다.</div>
+      </div>
+      <p>암호화 백업을 S3에서 내려받아 복호화한 뒤 원본과 일치하는 것을 확인했다. S3 저장 암호화 설정은 백업 대상별로 다르며 별도 정책서에 정리했다.</p>
+    </section>
+    <section id="kms">
+      <h2>키 관리 및 접근통제 검증</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th scope="col">항목</th><th scope="col">확인 결과</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">용도 분리</th><td>DB·백업용과 애플리케이션용 고객 관리형 대칭 키를 분리하고 자동 교체 주기를 365일로 설정했다.</td></tr>
+          <tr><th scope="row">접근통제</th><td>관리와 사용 권한을 구분했다. 백업 키 시험에서 비인가 역할의 복호화 요청을 거부했다.</td></tr>
+          <tr><th scope="row">암호화 컨텍스트</th><td>백업 프로그램에서 암호화 컨텍스트를 적용하고 불일치 시 복호화가 거부되는 것을 확인했다.</td></tr>
+          <tr><th scope="row">감사 및 키 수명주기</th><td>CloudTrail에서 키 호출을 확인했다. 폐기 예약과 취소는 임시 키로 시험했다.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section id="benchmark">
+      <h2>로컬 처리와 KMS 연동 성능 비교</h2>
+      <p>동일 CloudShell 호스트에서 합성 데이터를 사용했다. KMS 연동 시간에는 데이터 키 API 호출과 로컬 AES-GCM 처리가 포함된다.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th scope="col">입력·측정</th><th scope="col">로컬 암호화</th><th scope="col">로컬 복호화</th><th scope="col">KMS 포함 암호화</th><th scope="col">KMS 포함 복호화</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1 KiB · 3회 평균</th><td>0.052 ms</td><td>0.013 ms</td><td>9.417 ms</td><td>8.327 ms</td></tr>
+          <tr><th scope="row">1 MiB · 3회 평균</th><td>0.970 ms</td><td>0.352 ms</td><td>9.575 ms</td><td>8.751 ms</td></tr>
+          <tr><th scope="row">10 MiB · 3회 평균</th><td>4.943 ms</td><td>4.801 ms</td><td>14.457 ms</td><td>349.204 ms</td></tr>
+          <tr><th scope="row">10 MiB · 재측정 5회 평균</th><td>10.786 ms</td><td>5.580 ms</td><td>22.023 ms</td><td>11.909 ms</td></tr>
+        </tbody>
+      </table></div>
+      <p>10 MiB 복호화의 첫 측정값 349.204 ms는 재현되지 않았다. 재측정에서 KMS 연동 복호화는 로컬보다 평균 6.329 ms 더 걸렸다. 운영 서버의 응답 시간과 디스크 입출력은 별도 측정이 필요하다.</p>
+    </section>
+    <footer>출처: TEAM 404 1단계 보고서 「데이터 암호화·복호화 구현」, 「암호화 키 관리」, 「암호화 성능 비교」</footer>
+  </main>
+</div>
+<script src="./assets/theme.js"></script>
+</body>
+</html>
