@@ -38,3 +38,21 @@
 @media (max-width: 1000px) {
   .security-messages { grid-template-columns: 1fr; }
 }
+
+.layout main .rules-table .rule-sid {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  color: var(--ink);
+}
+.layout main .rules-table tbody :where(tr:nth-child(even)) > .rule-sid { background: var(--soft); }
+.layout main .rules-table tbody .rule-drop-change > * {
+  background: var(--nobg);
+}
+.layout main .rules-table .rule-drop-change > th {
+  box-shadow: inset 3px 0 var(--no);
+}
+.layout main .rules-table .rule-drop-change > td:nth-child(3) {
+  color: var(--no);
+  font-weight: 750;
+}

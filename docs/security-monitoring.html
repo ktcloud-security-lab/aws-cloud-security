@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TEAM 404 | 보안관제 구성 및 알림 검증</title>
   <link rel="stylesheet" href="./assets/theme.css">
-  <link rel="stylesheet" href="./assets/security-monitoring.css">
+  <link rel="stylesheet" href="./assets/security-monitoring.css?v=rules-unified">
 </head>
 <body>
 <header class="sitehead">
@@ -19,7 +19,7 @@
     <div class="side-label">관련 문서</div>
     <div class="side-docs"><a href="./index.html">문서 홈</a><a href="./project-plan.html#wbs">심화 프로젝트 실행 계획</a><a href="./ha-failover.html">고가용성 이중화 및 장애 전환 설계</a></div>
     <div class="side-label">목차</div>
-    <nav class="nav" aria-label="목차"><a href="#alerts">알림 흐름</a><a href="#logs">중앙 로그 수집</a><a href="#discord">Discord 수신 예시</a><a href="#verification">검증 결과</a></nav>
+    <nav class="nav" aria-label="목차"><a href="#snort-upgrade">Snort 3 업그레이드</a><a href="#alerts">알림 흐름</a><a href="#logs">중앙 로그 수집</a><a href="#discord">Discord 수신 예시</a><a href="#verification">검증 결과</a></nav>
   </aside>
   <main>
     <header class="hero">
@@ -27,6 +27,31 @@
       <h1>보안관제 구성 및 알림 검증</h1>
       <p class="lead">AWS WAF와 Snort 3의 보안 이벤트를 CloudWatch Logs에 모으고, 설정된 경보를 Discord로 전달한다.</p>
     </header>
+    <section id="snort-upgrade">
+      <h2>Snort 3 업그레이드 및 규칙 고도화</h2>
+      <div class="callout"><strong>Snort 2에서 확인된 취약점에 대응하기 위해 Snort 3로 전환</strong>했다. 기존 탐지 정책을 검토하고, 통합 NAT·IPS의 인라인 검사에서 차단할 규칙을 확대했다.</div>
+      <h3>전체 규칙</h3>
+      <p><strong>ALERT</strong>는 탐지 기록을 남기고, <strong>DROP</strong>은 인라인 검사에서 패킷을 차단한다.</p>
+      <p>강조된 행은 이번 변경에서 차단으로 전환하거나 새로 추가한 규칙이다. 검증 결과는 기본 프로젝트와 심화 단계의 기록을 함께 표시했다.</p>
+      <div class="tablewrap rules-table"><table>
+        <thead><tr><th scope="col">SID</th><th scope="col">대상</th><th scope="col">Snort 3 동작</th><th scope="col">검증 결과</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" class="rule-sid">1000001</th><td>외부 ICMP 통신</td><td>DROP</td><td>기본: 차단 설정 확인</td></tr>
+          <tr><th scope="row" class="rule-sid">1000002</th><td>반복 TCP SYN 연결</td><td>ALERT</td><td>개별 시험 기록 미확인</td></tr>
+          <tr><th scope="row" class="rule-sid">1000003</th><td>TCP SYN 기반 포트 스캔 의심</td><td>ALERT</td><td>기본: 탐지 로그 확인 · 심화: Discord 경보 확인</td></tr>
+          <tr><th scope="row" class="rule-sid">1000005</th><td>반복 HTTPS 연결</td><td>ALERT</td><td>기본: 탐지 로그 확인</td></tr>
+          <tr><th scope="row" class="rule-sid">1000006</th><td>NULL Scan 의심</td><td>DROP</td><td>기본: 오프라인 탐지 확인 · 심화: 차단 시험 미실시</td></tr>
+          <tr><th scope="row" class="rule-sid">1000007</th><td>FIN Scan 의심</td><td>ALERT</td><td>기본: 오프라인 탐지 확인</td></tr>
+          <tr class="rule-drop-change"><th scope="row" class="rule-sid">1000008</th><td>XMAS Scan 의심</td><td>DROP</td><td>기본: 오프라인 탐지 확인 · 심화: DROP 판정 및 로그 확인</td></tr>
+          <tr><th scope="row" class="rule-sid">1000009</th><td>ACK Scan 의심</td><td>ALERT</td><td>기본: 후속 검증 필요</td></tr>
+          <tr><th scope="row" class="rule-sid">1000010</th><td>UDP Flood 의심</td><td>ALERT</td><td>기본: 후속 검증 필요</td></tr>
+          <tr><th scope="row" class="rule-sid">1000011</th><td>ICMP Flood 의심</td><td>ALERT</td><td>기본: 후속 검증 필요</td></tr>
+          <tr><th scope="row" class="rule-sid">1000012</th><td>LAND Attack 의심</td><td>ALERT</td><td>기본: 오프라인 탐지 확인</td></tr>
+          <tr class="rule-drop-change"><th scope="row" class="rule-sid">1000013</th><td>TCP SYN+FIN 이상 패킷</td><td>DROP</td><td>심화: 개별 차단 시험 미실시</td></tr>
+          <tr class="rule-drop-change"><th scope="row" class="rule-sid">1000014</th><td>TCP SYN+RST 이상 패킷</td><td>DROP</td><td>심화: 개별 차단 시험 미실시</td></tr>
+        </tbody>
+      </table></div>
+    </section>
     <section id="alerts">
       <h2>Discord 알림 흐름</h2>
       <div class="arch">
@@ -109,11 +134,11 @@
           <tr><th scope="row">WAF 경보 수신</th><td>Discord 수신 확인</td></tr>
           <tr><th scope="row">SNS 일반 알림 수신</th><td>Discord 수신 확인</td></tr>
           <tr><th scope="row">Snort 3 경보 수신</th><td>Discord 수신 확인</td></tr>
-          <tr><th scope="row">Snort 3 차단</th><td>대표 규칙 1종의 DROP 판정 및 로그 확인</td></tr>
+          <tr><th scope="row">Snort 3 차단</th><td>XMAS Scan 규칙(SID 1000008)의 DROP 판정 및 로그 확인</td></tr>
         </tbody>
       </table></div>
     </section>
-    <footer>근거 문서 · 심화 프로젝트 기술문서 4.9절 및 9.5절, 2026년 12월 8일 WAF 및 12월 9일 SNS·Snort 3 Discord 수신 기록</footer>
+    <footer>근거 문서 · Snort IPS 정책 관리대장 v1.1.0, 심화 프로젝트 기술문서 4.3절, 4.9절, 9.3절 및 9.5절, 2026년 12월 8일 WAF 및 12월 9일 SNS·Snort 3 Discord 수신 기록</footer>
   </main>
 </div>
 <script src="./assets/theme.js"></script>
