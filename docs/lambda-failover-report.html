@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEAM 404 | Lambda 자동 장애 전환 구축 및 트러블슈팅</title>
+<link rel="stylesheet" href="./assets/theme.css"><style>
+.layout main .troubleshooting-table { border: 0; border-radius: 0; }
+.layout main .troubleshooting-table table { min-width: 690px; }
+.layout main .troubleshooting-table th,
+.layout main .troubleshooting-table td { padding: 10px 12px; background: var(--paper); color: var(--ink); }
+.layout main .troubleshooting-table thead th { color: var(--accent); border-bottom: 2px solid var(--line); }
+.layout main .troubleshooting-table tbody td { background: var(--paper); }
+.troubleshooting-table .ts-id { color: var(--accent); font-size: .87em; white-space: nowrap; }
+.troubleshooting-table tr > :first-child { width: 18%; }
+.troubleshooting-table tr > :last-child { width: 28%; }
+.troubleshooting-table td:last-child strong { color: var(--green); }
+.troubleshooting-table .ts-pending { color: var(--orange); font-weight: 700; }
+</style>
+</head>
+<body><header class="sitehead"><div class="sitebar"><a class="sitebrand" href="./index.html"><span class="wordmark">TEAM <b>404</b></span><span class="sitesub">PROJECT 3 · TECHNICAL DOCUMENTATION</span></a><button class="theme-toggle" type="button" aria-pressed="false">◐ 다크 모드</button></div></header>
+<div class="layout">
+<aside><div class="side-label">관련 문서</div><div class="side-docs">
+<a href="./index.html">문서 홈</a><a href="./nat-ips-failover.html">NAT·IPS Cold Standby</a><a href="./project-plan.html#wbs">심화 프로젝트 실행 계획</a>
+</div><nav class="nav" aria-label="목차"><a href="#flow">전환 흐름</a><a href="#changes">트러블슈팅</a><a href="#tests">검증 결과</a></nav></aside>
+<main><header class="hero"><div class="eyebrow">2026.12.15 · Python / Lambda / EventBridge / DynamoDB</div>
+<h1>Lambda 자동 장애 전환 구축 및 트러블슈팅</h1>
+<p class="lead">NAT·IPS 장애 시 대기 장비를 시작하고 경로를 전환하는 자동화의 구축 및 운영 시험 결과다.</p></header>
+<section id="flow"><h2>전환 흐름</h2>
+<ol><li>EC2 상태 이벤트 또는 NAT·IPS 기능 장애 경보를 EventBridge로 받는다.</li>
+<li>Lambda가 DynamoDB를 이용해 중복 실행을 제어하고 중지 상태의 대기 장비를 시작한다.</li>
+<li>대기 장비의 상태와 NAT·IPS 기능 준비를 확인한 뒤 5개 라우팅 테이블의 11개 경로를 전환한다.</li>
+<li>결과를 기록하고 Amazon SNS에 발행한다. 추가 판단이 필요한 상태는 운영자가 검토한다.</li></ol></section>
+<section id="changes"><h2>트러블슈팅 및 검증 결과</h2>
+<p class="callout"><strong>실제 장애 전환 4/4 성공.</strong> 네 가지 시험에서 매번 11개 경로가 대기 장비로 전환됐고, 수동 복귀 뒤 HTTPS 정상 응답을 확인했다.</p>
+<div class="tablewrap troubleshooting-table"><table>
+<thead><tr><th scope="col">항목</th><th scope="col">문제</th><th scope="col">해결</th><th scope="col">검증 결과</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="ts-id">TS-01</span><br>라우팅 권한 부족</th><td>11개 경로 중 7개에 변경 권한이 없었다.</td><td>Lambda 실행 역할에 승인된 경로의 권한만 추가했다.</td><td><strong>11개 경로 모두 변경 가능</strong><br>권한 검증 4/11 → 11/11. 실제 전환에서도 11/11 경로 확인.</td></tr>
+<tr><th scope="row"><span class="ts-id">TS-02</span><br>대기 장비 자동 기동</th><td>중지된 대기 장비를 먼저 시작해야 했다.</td><td>대기 장비만 기동하도록 권한을 제한하고 기능 준비를 확인한 뒤 전환했다.</td><td><strong>꺼져 있던 대기 장비가 자동으로 시작돼 경로를 인계했다.</strong><br>EC2 권한 검증 7/7 통과.</td></tr>
+<tr><th scope="row"><span class="ts-id">TS-03</span><br>NAT·IPS 기능 장애</th><td>서버가 켜져 있어도 NAT나 IPS가 멈출 수 있었다.</td><td>NAT·IPS 최신 상태를 다시 확인하고 판단이 어려우면 전환을 보류했다.</td><td><strong>서버가 켜진 상태에서도 NAT 장애와 IPS 장애를 각각 감지해 전환했다.</strong></td></tr>
+<tr><th scope="row"><span class="ts-id">TS-04</span><br>중복 이벤트</th><td>동시에 들어온 경보로 전환 작업이 겹칠 수 있었다.</td><td>DynamoDB 잠금으로 한 번에 한 작업만 경로를 바꾸도록 했다.</td><td><strong>중복 실행 방지 확인</strong><br>유지보수 중 자동 실행 제한 확인</td></tr>
+<tr><th scope="row"><span class="ts-id">TS-05</span><br>부분 전환·복귀 오류</th><td>초기 수동 복귀 중 경로 변경 응답 검증에서 오류가 났다.</td><td>API 응답에 더해 실제 경로를 다시 조회하고, 부분 실패는 수동 검토로 넘겼다.</td><td><strong>11개 경로가 원래 대상으로 돌아왔고 HTTPS가 정상 응답했다.</strong><br>라우팅 회귀 시험 6/6 통과.</td></tr>
+<tr><th scope="row"><span class="ts-id">TS-06</span><br>지연 이벤트·전달 실패</th><td>늦게 도착한 이벤트가 복구된 경로에 영향을 줄 수 있었다.</td><td>오래된 이벤트를 걸러내고 전달·실행 실패는 SQS에 기록하도록 했다.</td><td><strong>실제 장애 이벤트로 Lambda가 호출돼 경로를 전환했다.</strong></td></tr>
+<tr><th scope="row"><span class="ts-id">TS-07</span><br>정상 일괄 종료 오인</th><td>계획된 서버 종료가 장애로 처리될 수 있었다.</td><td>승인된 서버의 상태와 종료 기록을 대조하도록 했다.</td><td><strong>오프라인 15/15</strong><br><span class="ts-pending">실환경 일괄 종료·재기동 시험 예정</span></td></tr>
+<tr><th scope="row"><span class="ts-id">TS-08</span><br>전환 결과 추적</th><td>장애 경보만으로는 전환 성공과 수동 검토 여부를 알기 어려웠다.</td><td>전환 완료·수동 검토·복귀 완료를 SNS로 발행하고 결과를 기록했다.</td><td><strong>실제 결과 SNS 발행 확인</strong><br>시험 메시지 Discord 3/3, <span class="ts-pending">실제 결과 최종 수신 확인 예정</span></td></tr>
+</tbody></table></div>
+</section>
+<section id="tests"><h2>검증 결과</h2>
+<ul><li>실환경 장애 전환 4/4 성공, 누적 경로 전환 44/44 확인, 증적 9/9 확보.</li>
+<li>수동 운영 복귀 시험 4/4 성공. 전환 시간은 이벤트 발생부터 전체 경로 전환을 관측하기까지의 시간이다.</li>
+<li>정상 종료 판정 배포 및 오프라인 15/15 확인. 실환경 정상 일괄 종료 시험은 예정.</li></ul>
+<div class="tablewrap"><table><thead><tr><th scope="col">시험 유형</th><th scope="col">자동 전환 경로</th><th scope="col">전환 관측 시간</th></tr></thead><tbody>
+<tr><th scope="row">Warm Standby</th><td>11/11</td><td>237초</td></tr>
+<tr><th scope="row">Cold Standby</th><td>11/11</td><td>250초</td></tr>
+<tr><th scope="row">NAT 기능 장애</th><td>11/11</td><td>277초</td></tr>
+<tr><th scope="row">IPS 기능 장애</th><td>11/11</td><td>322초</td></tr>
+</tbody></table></div>
+<h3>전환 시간의 의미와 기대 효과</h3>
+<p><strong>237~322초</strong>는 장애 이벤트가 발생한 뒤 11개 경로의 전환 완료를 관측하기까지 걸린 시간이다. 이후 시험에서 장애 유형별 전환 속도가 달라졌는지 비교하고, 감지·대기 장비 기동·경로 전환 중 점검할 구간을 찾는 기준으로 활용할 수 있다.</p>
+<ul>
+  <li><strong>운영자 개입 감소</strong> — 대기 장비 기동과 경로 변경을 자동화해 장애 초기에 운영자가 수행해야 할 작업을 줄인다.</li>
+  <li><strong>대기 비용 절감</strong> — Cold Standby는 평상시 대기 장비를 중지한다. 이번 시험에서 Warm Standby는 237초, Cold Standby는 250초였으며, 운영 방식 선택 시 관측 시간과 상시 운영 비용을 함께 비교할 수 있다.</li>
+  <li><strong>복구 상태 확인</strong> — 11개 경로 전환 여부와 실제 HTTPS 응답을 각각 확인해, 경로 변경 후 서비스 접근이 회복됐는지 판단한다.</li>
+</ul>
+</section>
+<footer>TEAM 404 · Lambda 자동 장애 전환 보고서</footer></main></div>
+<script src="./assets/theme.js"></script></body></html>
