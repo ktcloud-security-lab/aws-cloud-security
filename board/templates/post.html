@@ -6,7 +6,7 @@
   <h1>{{ p.title }}</h1>
   <div class="post-meta"><span>{{ p.username }}</span><span>{{ p.created.strftime('%Y.%m.%d %H:%M') if p.created else '-' }}</span></div>
   {# Existing intentional Stored XSS training behavior is preserved. #}
-  <div class="post-body">{{ p.body|safe }}</div>
+  <div class="post-body">{{ p.body }}</div>
   <div class="article-actions"><a class="button secondary" href="{{ url_for('posts.index') }}">목록으로</a>
     {% if session.uid == p.user_id %}
     <a class="button secondary" href="{{ url_for('posts.edit', pid=p.id) }}">수정</a>
@@ -30,6 +30,7 @@
       action="{{ url_for('posts.comment_delete', cid=c.id) }}"
       style="display:inline; margin-left:8px;"
       onsubmit="return window.confirm('댓글을 삭제하시겠습니까?');">
+        <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
         <input type="hidden" name="pid" value="{{ p.id }}">
         <button type="submit" style="font-size:10px; color:#b54e45; background:none; border:none; cursor:pointer;">삭제</button>
       </form>
@@ -40,6 +41,7 @@
 
   {% if session.uid %}
   <form method="post" action="{{ url_for('posts.comment', pid=p.id) }}" style="margin-top:15px;">
+    <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
     <textarea name="body" placeholder="댓글을 남겨보세요!" style="width:100%; min-height:60px;"></textarea>
     <button class="button" type="submit" style="margin-top:10px;">등록</button>
   </form>

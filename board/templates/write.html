@@ -5,6 +5,7 @@
 <section class="page-heading"><div><p class="eyebrow">NEW POST</p><h1>글쓰기</h1><p class="description">제목과 내용을 입력해 주세요.</p></div></section>
 <section class="editor-panel">
   <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
     <label for="title">제목 <span class="label-hint">최대 100자</span></label>
     <input id="title" name="title" placeholder="제목을 입력하세요" required maxlength="100" value="{{ request.form.get('title', '') }}">
     <label for="body">내용</label>
