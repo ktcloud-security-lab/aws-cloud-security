@@ -49,6 +49,7 @@ def index():
 def write():
     error = None
     if request.method == "POST":
+        check_auth_csrf()
         title, body = request.form["title"].strip(), request.form["body"].strip()
         if title and body and len(title) <= 100:
             db.execute("INSERT INTO posts (user_id, title, body) VALUES (%s, %s, %s)", (session["uid"], title, body))
@@ -120,6 +121,7 @@ def delete(pid):
 @bp.route("/post/<int:pid>/comment", methods=["POST"])
 @login_required
 def comment(pid):
+    check_auth_csrf()
     body = request.form["body"].strip()
     if body:
         db.execute("INSERT INTO comments (post_id, user_id, body) VALUES (%s, %s, %s)", (pid, session["uid"], body))
@@ -129,6 +131,7 @@ def comment(pid):
 @bp.route("/comment/<int:cid>/delete", methods=["POST"])
 @login_required
 def comment_delete(cid):
+    check_auth_csrf()
     db.execute("DELETE FROM comments WHERE id=%s AND user_id=%s", (cid, session["uid"]))
     pid = request.form.get("pid")
     return redirect(url_for("posts.post", pid=pid))
